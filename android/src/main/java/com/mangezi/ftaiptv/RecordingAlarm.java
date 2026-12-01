@@ -97,10 +97,13 @@ public final class RecordingAlarm extends BroadcastReceiver {
     }
 
     static Uri savedRecording(Context context, String id) {
+        if (Build.VERSION.SDK_INT < 29 || id == null) return null;
         JSONObject job = job(context, id);
-        if (job != null && "saved".equals(job.optString("state")))
-            return Uri.parse(job.optString("file"));
-        if (id == null || !id.startsWith("file-") || Build.VERSION.SDK_INT < 29) return null;
+        if (job != null && "saved".equals(job.optString("state"))) {
+            String file = job.optString("file");
+            return file.isEmpty() ? null : Uri.parse(file);
+        }
+        if (!id.startsWith("file-")) return null;
         try {
             Uri file = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     Long.parseLong(id.substring("file-".length())));
@@ -110,6 +113,24 @@ public final class RecordingAlarm extends BroadcastReceiver {
             }
         } catch (RuntimeException unavailable) { /* The file may have been removed. */ }
         return null;
+    }
+
+    static boolean deleteSavedRecording(Context context, String id) {
+        Uri file = savedRecording(context, id);
+        if (file == null) return false;
+        try {
+            int deleted = context.getContentResolver().delete(file, savedFileSelection(), savedFileArgs());
+            if (deleted == 0) {
+                try (Cursor match = context.getContentResolver().query(file,
+                        new String[]{MediaStore.Downloads._ID}, null, null, null)) {
+                    if (match == null || match.moveToFirst()) return false;
+                }
+            }
+            store(context).edit().remove(id).apply();
+            return true;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     private static String savedFileSelection() {

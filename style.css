@@ -1435,16 +1435,24 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   z-index: 19;
   display: grid;
   gap: 0.8rem;
-  padding: 1rem 1.5rem 1.25rem;
-  border-top: 2px solid var(--accent);
+  padding: 1rem 1.5rem 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 65%));
+  color: #f6f7fa;
+  text-shadow: 0 1px 4px #000;
+}
+.tv-playback-actions {
+  margin-inline: -1.5rem;
+  padding: 0.5rem 1.5rem 1.25rem;
   background: var(--panel);
   color: var(--text);
+  text-shadow: none;
 }
 .tv-playback-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 1rem; }
 .tv-playback-summary strong { font-size: 1.3rem; }
-.tv-playback-summary span { color: var(--muted); }
+.tv-playback-summary span { color: #e1e6eb; }
 .tv-playback-section { min-width: 0; }
 .tv-playback-section h2 { font-size: 0.9rem; margin: 0 0 0.15rem; color: var(--muted); }
+.tv-playback-section:not(.tv-playback-actions) h2, .tv-history-row > span { color: #e1e6eb; }
 .tv-playback-row {
   display: flex;
   gap: 0.45rem;
@@ -1462,6 +1470,7 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   background: var(--panel-strong);
   color: var(--text);
   text-align: start;
+  text-shadow: none;
   font: inherit;
   white-space: nowrap;
   overflow: hidden;
@@ -1475,7 +1484,19 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   background: var(--chip-selected-bg);
 }
 .tv-playback-row button:disabled { opacity: .55; }
-.tv-history-row > span { color: var(--muted); padding-block: 0.5rem; }
+.tv-history-row button {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  padding: 0.2rem;
+}
+html.tv-mode .tv-history-row .channel-artwork {
+  width: 100%;
+  height: 1.85rem;
+  color: inherit;
+}
+.tv-history-row .channel-artwork img { background: #eff1f4; }
+.tv-history-row > span { padding-block: 0.5rem; }
 html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
   display: block;
   position: fixed;
@@ -1498,6 +1519,7 @@ html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
   color: var(--text);
 }
 .recordings-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.recordings-dialog[data-mode="library"] { width: min(28rem, calc(100vw - 2rem)); }
 .recordings-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .recordings-dialog h2, .recordings-dialog h3 { margin: 0.25rem 0 0.65rem; }
 .recordings-dialog form, .recordings-dialog label { display: grid; gap: 0.45rem; }
@@ -1525,10 +1547,26 @@ html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
 .recordings-dialog button[type="submit"] { background: var(--chip-selected-bg); color: var(--chip-selected-text); }
 .recordings-dialog :is(button, input, select):focus { outline: 3px solid var(--text); outline-offset: 2px; }
 .recordings-dialog :disabled { opacity: 0.55; cursor: default; }
-.recordings-dialog [data-feedback]:empty { display: none; }
+.recordings-dialog :is([data-feedback], [data-library-feedback]):empty { display: none; }
 .recordings-dialog ul { display: grid; gap: 0.45rem; list-style: none; margin: 0; padding: 0; }
 .recordings-dialog li { display: grid; gap: 0.35rem; background: var(--panel-strong); padding: 0.6rem; border-radius: 0.4rem; }
-.recordings-dialog li button { justify-self: start; }
+.recordings-dialog li[data-state="saved"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+}
+.recording-info { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
+.recording-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.recordings-dialog li[data-state="saved"] .recording-actions { flex-wrap: nowrap; }
+.recording-actions button[data-action="Play"],
+.recording-actions button[data-action="Delete"] {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem;
+}
+.recording-actions svg { width: 1.15rem; height: 1.15rem; }
 .recording-location { margin-bottom: 0; }
 
 .player-website-link,

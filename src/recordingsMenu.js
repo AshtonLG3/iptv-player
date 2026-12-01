@@ -1,3 +1,8 @@
+const recordingIcons = {
+  Play: '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M8 4.5v15l12-7.5z"/></svg>',
+  Delete: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg>',
+};
+
 export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, sourcesFor, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'recordings-dialog';
@@ -17,6 +22,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
       <p role="status" aria-live="polite" data-feedback></p>
     </form>
     <h3 data-activity-title>Recording activity</h3>
+    <p role="status" data-library-feedback></p>
     <ul data-recording-list></ul>
     <p class="recording-location">Files save in Downloads → Rugare TV.</p>`;
   document.body.append(dialog);
@@ -29,6 +35,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   const submit = form.querySelector('[type="submit"]');
   const permission = form.querySelector('[data-permission]');
   const feedback = form.querySelector('[data-feedback]');
+  const libraryFeedback = dialog.querySelector('[data-library-feedback]');
   const activity = dialog.querySelector('[data-recording-list]');
   const activityTitle = dialog.querySelector('[data-activity-title]');
   const closeButton = dialog.querySelector('[data-close]');
@@ -42,6 +49,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   let confirmation = null;
   let touchEdit = null;
   let mode = 'combined';
+  let lastControl = closeButton;
 
   function formKey() {
     return JSON.stringify([channel.value, when.value, start.value, duration.value]);
@@ -79,7 +87,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     const snapshot = `${canSchedule}:${raw}`;
     if (snapshot === lastList) return;
     lastList = snapshot;
-    const focus = activity.contains(document.activeElement) ? document.activeElement.dataset.job : null;
+    const focus = activity.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
     const jobs = JSON.parse(raw).filter(({ state }) => {
       if (mode === 'library') return state === 'saved';
       if (mode === 'record') return state !== 'saved';
@@ -93,6 +101,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     }
     for (const job of jobs) {
       const row = document.createElement('li');
+      row.dataset.state = job.state;
+      const info = document.createElement('div');
+      info.className = 'recording-info';
       const label = document.createElement('strong');
       label.textContent = job.title;
       const detail = document.createElement('small');
@@ -100,42 +111,56 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
         ? 'Exact alarms permission needed' : states[job.state] || job.state;
       const date = job.start ? new Date(job.start).toLocaleString() : '';
       detail.textContent = [state, date, job.minutes ? `${job.minutes} min` : ''].filter(Boolean).join(' · ');
-      row.append(label, detail);
-      if (job.message && job.state !== 'scheduled') {
+      info.append(label, detail);
+      if (job.message && job.state !== 'scheduled' && job.state !== 'saved') {
         const message = document.createElement('small');
         message.textContent = job.message;
-        row.append(message);
+        info.append(message);
       }
+      row.append(info);
       const action = {
         scheduled: ['Cancel schedule', () => bridge.stopRecordingJob(job.id)],
         starting: ['Stop recording', () => bridge.stopRecordingJob(job.id)],
         recording: ['Stop recording', () => bridge.stopRecordingJob(job.id)],
-        saved: ['Play recording', () => bridge.openRecording(job.id)],
       }[job.state];
-      if (action) {
+      const actions = job.state === 'saved' ? [
+        ['Play', () => bridge.openRecording(job.id)],
+        ['Delete', () => bridge.confirmDeleteRecording(job.id, job.title)],
+      ] : action ? [action] : [];
+      const buttons = document.createElement('div');
+      buttons.className = 'recording-actions';
+      for (const [name, run] of actions) {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.job = job.id;
-        button.textContent = action[0];
-        button.setAttribute('aria-label', `${action[0]} · ${job.title}`);
+        button.dataset.action = name;
+        if (job.state === 'saved') button.innerHTML = recordingIcons[name];
+        else button.textContent = name;
+        button.setAttribute('aria-label', `${name} · ${job.title}`);
         button.addEventListener('click', () => {
           if (job.state === 'scheduled' && job.start === confirmation?.timestamp
               && job.title === confirmation.title) {
             confirmation = null;
             feedback.textContent = '';
           }
-          action[1]();
+          libraryFeedback.textContent = '';
+          run();
           if (job.state !== 'saved') window.setTimeout(() => { if (dialog.open) refresh(); }, 200);
         });
-        row.append(button);
+        buttons.append(button);
       }
+      if (actions.length) row.append(buttons);
       activity.append(row);
     }
     if (focus) (Array.from(activity.querySelectorAll('button'))
-      .find((button) => button.dataset.job === focus) || closeButton).focus();
+      .find((button) => button.dataset.job === focus.job && button.dataset.action === focus.action)
+      || closeButton).focus();
   }
 
   closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('focusin', ({ target }) => {
+    if (target.matches('input,select,button')) lastControl = target;
+  });
   dialog.addEventListener('close', () => {
     clearInterval(interval);
     onClose?.();
@@ -165,6 +190,14 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   form.addEventListener('input', onEdit);
   form.addEventListener('change', onEdit);
   permission.addEventListener('click', () => bridge.requestRecordingAlarms());
+  window.addEventListener('rugare-recording-library-focus', () => {
+    if (dialog.open) (lastControl.isConnected ? lastControl : closeButton).focus();
+  });
+  window.addEventListener('rugare-recording-library-result', ({ detail }) => {
+    if (!dialog.open) return;
+    libraryFeedback.textContent = detail;
+    refresh();
+  });
   window.addEventListener('rugare-recording-result', ({ detail }) => {
     const request = pendingRequest;
     pendingRequest = null;
@@ -200,12 +233,14 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     open(nextMode = 'combined') {
       if (dialog.open) return;
       mode = nextMode;
+      dialog.dataset.mode = mode;
       form.hidden = mode === 'library';
       dialog.querySelector('#recordings-title').textContent = mode === 'record' ? 'Record' : 'Recordings';
       activityTitle.hidden = mode === 'library';
       activityTitle.textContent = mode === 'record' ? 'Recording jobs' : 'Recording activity';
       lastList = null;
       search.value = '';
+      libraryFeedback.textContent = '';
       updateChannels(getCurrentChannel()?.url || '');
       feedback.textContent = confirmed() ? confirmation.text : '';
       dialog.showModal();
@@ -214,12 +249,23 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
       interval = window.setInterval(refresh, 1000);
     },
     close() { if (dialog.open) dialog.close(); },
-    moveFocus(direction) {
+    moveFocus(key) {
+      const focused = document.activeElement;
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const sibling = key === 'ArrowLeft' ? focused.previousElementSibling : focused.nextElementSibling;
+        if (!focused.closest('.recording-actions') || !sibling) return false;
+        sibling.focus();
+        return true;
+      }
+      const deleteColumn = focused.dataset.action === 'Delete';
       const controls = Array.from(dialog.querySelectorAll('input,select,button'))
-        .filter((control) => !control.disabled && control.getClientRects().length);
-      const current = controls.indexOf(document.activeElement);
+        .filter((control) => !control.disabled && control.getClientRects().length
+          && control.dataset.action !== (deleteColumn ? 'Play' : 'Delete'));
+      const current = controls.indexOf(focused);
+      const direction = key === 'ArrowUp' ? -1 : 1;
       const target = controls[(current + direction + controls.length) % controls.length];
       target?.focus();
+      return true;
     },
   };
 }
