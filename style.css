@@ -1379,6 +1379,55 @@ html.tv-mode #player-status {
   font-weight: 700;
 }
 
+.player-recording {
+  position: absolute;
+  inset: 0.75rem auto auto 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: 65%;
+  z-index: 8;
+  pointer-events: none;
+}
+
+#record-button,
+#record-status:not(:empty) {
+  background: rgba(13, 15, 18, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  color: white;
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.45rem 0.8rem;
+}
+
+#record-button {
+  min-height: 42px;
+  pointer-events: auto;
+}
+
+#record-button::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  margin-inline-end: 0.5em;
+  background: #ff626b;
+}
+
+#record-button:focus-visible,
+html.tv-mode #record-button:focus {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+
+#record-status { text-align: center; }
+html.tv-mode:not([data-tv-panel="playback"]) #record-button,
+html.multiview-playing .player-recording { display: none; }
+
 .player-website-link,
 .fullscreen-toggle {
   align-items: center;

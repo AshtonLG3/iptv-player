@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "com.mangezi.ftaiptv",
-  "versionCode": 80,
-  "versionName": "1.6.52",
-  "apkUrl": "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.52.apk",
-  "sha256": "ACD4F84CA9E1BB929925E49AF653D9E8FF05540C351D2AF1D9D58AE89D1945CB",
-  "releaseNotes": "In three-channel Multiview, the focused channel fills the large tile. Remove works on the original channel as well as added channels. Watch only takes you directly to the selected channel. The channel picker also searches category names.",
-  "publishedAt": "2026-11-24T22:20:08.669575+00:00"
+  "versionCode": 81,
+  "versionName": "1.6.53",
+  "apkUrl": "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.53.apk",
+  "sha256": "BC05433BC9D59750D8F369D0D8E658ABBFE53A008DAEC4D210664CA5931E75FA",
+  "releaseNotes": "Record supported live channels in the player. On TV, press Down to access Record or Stop recording. Android recordings save in Downloads/Rugare TV. The Kozoom playback recovery screen links to the official live event schedule.",
+  "publishedAt": "2026-12-01T13:47:14.2884411Z"
 }

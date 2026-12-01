@@ -16,6 +16,7 @@ import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.hls.HlsManifest;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
@@ -35,6 +36,8 @@ final class EmbeddedChannelPlayer {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ArrayList<String> sources = new ArrayList<>();
     private ExoPlayer player;
+    private LiveRecording recorder;
+    private String channelTitle;
     private int request;
     private int index;
     private int retries;
@@ -53,8 +56,28 @@ final class EmbeddedChannelPlayer {
         play(json, title, quality, requestId, false, true);
     }
 
+    void setRecorder(LiveRecording recorder) {
+        this.recorder = recorder;
+    }
+
+    boolean startRecording() {
+        if (recorder == null || !isPlaying() || !(player.getCurrentManifest() instanceof HlsManifest))
+            return false;
+        HlsManifest manifest = (HlsManifest) player.getCurrentManifest();
+        if (!LiveRecording.supports(manifest.mediaPlaylist)
+                || manifest.multivariantPlaylist.audios.stream().anyMatch(audio -> audio.url != null))
+            return false;
+        recorder.start(manifest.mediaPlaylist, channelTitle);
+        return true;
+    }
+
+    void stopRecording() {
+        if (recorder != null) recorder.stop();
+    }
+
     void play(String json, String title, String quality, int requestId, boolean multiview, boolean audible) {
         stop();
+        channelTitle = title;
         request = requestId;
         sources.clear();
         try {
@@ -127,6 +150,7 @@ final class EmbeddedChannelPlayer {
             }
             @Override public void onPlayerError(PlaybackException error) {
                 if (player != active) return;
+                stopRecording();
                 Log.w(TAG, "error=" + error.getErrorCodeName() + " request=" + request);
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     // A live window can move while the app is paused. Rejoin its live edge.
@@ -162,6 +186,7 @@ final class EmbeddedChannelPlayer {
 
     private void recover(String reason) {
         if (player == null || failed) return;
+        stopRecording();
         handler.removeCallbacks(timeout);
         handler.removeCallbacks(retry);
         if (index + 1 < sources.size()) { index++; retries = 0; }
@@ -175,6 +200,7 @@ final class EmbeddedChannelPlayer {
     }
 
     void pause() {
+        stopRecording();
         handler.removeCallbacks(timeout);
         handler.removeCallbacks(retry);
         if (player != null) player.pause();
@@ -193,6 +219,7 @@ final class EmbeddedChannelPlayer {
     }
 
     void stop() {
+        stopRecording();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
             ExoPlayer previous = player;
