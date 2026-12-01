@@ -2,9 +2,13 @@ package com.mangezi.ftaiptv;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.StateSet;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -96,9 +100,25 @@ public final class RecordingPlayerActivity extends Activity {
         view.setKeepScreenOn(true);
         view.setFocusable(true);
         view.setErrorMessageProvider(error -> android.util.Pair.create(0, "This recording could not be played."));
+        if (television) outlineFocusedControls();
         root.addView(view, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
         view.requestFocus();
+    }
+
+    private void outlineFocusedControls() {
+        float density = getResources().getDisplayMetrics().density;
+        for (int id : TRANSPORT_BUTTONS) {
+            View control = view.findViewById(id);
+            if (control == null) continue;
+            GradientDrawable outline = new GradientDrawable();
+            outline.setCornerRadius(8 * density);
+            outline.setStroke(Math.round(2 * density), 0xff63b2ff);
+            StateListDrawable highlight = new StateListDrawable();
+            highlight.addState(new int[]{android.R.attr.state_focused}, outline);
+            highlight.addState(StateSet.WILD_CARD, new ColorDrawable(Color.TRANSPARENT));
+            control.setForeground(highlight);
+        }
     }
 
     private boolean loadRecordings(String selected) {
