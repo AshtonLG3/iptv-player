@@ -1,39 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201n';
-import { createMultiview } from './src/multiview.js?v=20261201n';
-import { createRecording } from './src/recording.js?v=20261201n';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201n';
-import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201n';
-import { normalizeQuality } from './src/quality.js?v=20261201n';
-import * as playlistModule from './src/playlist.js?v=20261201n';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201n';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201o';
+import { createMultiview } from './src/multiview.js?v=20261201o';
+import { createRecording } from './src/recording.js?v=20261201o';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201o';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201o';
+import { normalizeQuality } from './src/quality.js?v=20261201o';
+import * as playlistModule from './src/playlist.js?v=20261201o';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201o';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201n';
+} from './src/constants.js?v=20261201o';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201n';
+} from './src/playlistAccess.js?v=20261201o';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201n';
-import { createPlayer } from './src/player.js?v=20261201n';
-import { createEpgController } from './src/epg.js?v=20261201n';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201n';
+} from './src/ui.js?v=20261201o';
+import { createPlayer } from './src/player.js?v=20261201o';
+import { createEpgController } from './src/epg.js?v=20261201o';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201o';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201n';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201n';
+} from './src/channelRoute.js?v=20261201o';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201o';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -46,7 +46,7 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201n';
+} from './src/tvRemote.js?v=20261201o';
 import {
   getTheme,
   createFavoritesApi,
@@ -55,7 +55,7 @@ import {
   setLastWatched,
   getWatchHistory,
   rememberWatchedChannel,
-} from './src/storage.js?v=20261201n';
+} from './src/storage.js?v=20261201o';
 
 const {
   clearPrivatePlaylist,
