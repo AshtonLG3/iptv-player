@@ -1,36 +1,37 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261125a';
-import { createMultiview } from './src/multiview.js?v=20261125a';
-import { normalizeQuality } from './src/quality.js?v=20261125a';
-import * as playlistModule from './src/playlist.js?v=20261125a';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261125a';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201a';
+import { createMultiview } from './src/multiview.js?v=20261201a';
+import { createRecording } from './src/recording.js?v=20261201a';
+import { normalizeQuality } from './src/quality.js?v=20261201a';
+import * as playlistModule from './src/playlist.js?v=20261201a';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201a';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261125a';
+} from './src/constants.js?v=20261201a';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261125a';
+} from './src/playlistAccess.js?v=20261201a';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261125a';
-import { createPlayer } from './src/player.js?v=20261125a';
-import { createEpgController } from './src/epg.js?v=20261125a';
-import { createFullscreenController } from './src/fullscreen.js?v=20261125a';
+} from './src/ui.js?v=20261201a';
+import { createPlayer } from './src/player.js?v=20261201a';
+import { createEpgController } from './src/epg.js?v=20261201a';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201a';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261125a';
-import { updateMediaSession } from './src/mediaSession.js?v=20261125a';
+} from './src/channelRoute.js?v=20261201a';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201a';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -43,14 +44,14 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261125a';
+} from './src/tvRemote.js?v=20261201a';
 import {
   getTheme,
   createFavoritesApi,
   setTheme,
   getLastWatched,
   setLastWatched,
-} from './src/storage.js?v=20261125a';
+} from './src/storage.js?v=20261201a';
 
 const {
   clearPrivatePlaylist,
@@ -67,6 +68,8 @@ async function main() {
   const previousChannelButton = document.getElementById('previous-channel-button');
   const playPauseButton = document.getElementById('play-pause-button');
   const nextChannelButton = document.getElementById('next-channel-button');
+  const recordButton = document.getElementById('record-button');
+  const recordStatus = document.getElementById('record-status');
   const layoutEl = document.querySelector('.layout');
   const playerPanelEl = document.querySelector('.player-panel');
   const playerFrameEl = document.querySelector('.player-frame');
@@ -114,6 +117,34 @@ async function main() {
   let syncingTvPanel = false;
   const androidDeviceBridge = globalThis.AndroidDevice;
   const usesNativeChannelPlayer = typeof androidDeviceBridge?.playChannel === 'function';
+  let recordStatusTimer;
+  const recording = createRecording({
+    video: videoEl,
+    bridge: androidDeviceBridge,
+    nativePlayback: usesNativeChannelPlayer,
+    onState(state, message) {
+      clearTimeout(recordStatusTimer);
+      recordStatus.textContent = message;
+      updateRecordButton();
+      if (state === 'idle') {
+        recordStatusTimer = window.setTimeout(() => { recordStatus.textContent = ''; }, 10000);
+      }
+    },
+  });
+  function updateRecordButton() {
+    const state = recording.state;
+    const canStart = currentChannel && getMediaSection(currentChannel) === 'live'
+      && currentChannelHasPlayed && statusEl.hidden && player.isPlaying();
+    recordButton.hidden = !recording.supported || (!canStart && state === 'idle');
+    recordButton.disabled = recordButton.hidden;
+    recordButton.setAttribute('aria-disabled', String(['starting', 'saving'].includes(state)));
+    recordButton.textContent = { starting: 'Starting…', recording: 'Stop recording', saving: 'Saving…' }[state] || 'Record';
+  }
+  recordButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (recording.state === 'recording') recording.stop();
+    else if (recording.state === 'idle' && currentChannel && player.isPlaying()) recording.start(currentChannel.name);
+  });
   document.documentElement.classList.toggle('native-channel-player', usesNativeChannelPlayer);
   let lastBounds = '';
   function syncNativeBounds() {
@@ -512,8 +543,10 @@ async function main() {
     },
   };
   player.onError((err) => {
+    recording.stop();
     renderPlayerError(err);
     statusEl.hidden = false;
+    updateRecordButton();
   });
 
   function showPlayerPlaceholder(label) {
@@ -559,6 +592,9 @@ async function main() {
     if (name.includes('sabc sport')) return officialServiceById['sabc-sport'];
     if (name.includes('sabc')) return officialServiceById['sabc-plus'];
     if (name.includes('zbc')) return officialServiceById.zplus;
+    if (name === 'kozoom billiards') {
+      return { name: 'Kozoom live events', url: 'https://tv.kozoom.com/en/tv-channel/live' };
+    }
     if (name.includes('e.tv') || name.includes('etv') || name.includes('evod') || name.includes('emovies') || name.includes('eextra')) {
       return officialServiceById.evod;
     }
@@ -663,6 +699,7 @@ async function main() {
 
   function selectChannel(channel, { historyMode = 'push', keepTvPanel = false } = {}) {
     backExit.reset();
+    recording.stop();
     player.suspend();
     currentChannel = channel;
     epg.setChannel(getMediaSection(channel) === 'live' ? channel : null);
@@ -734,6 +771,7 @@ async function main() {
     playPauseButton.setAttribute('aria-pressed', String(isPlaying));
     playPauseButton.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
     playPauseButton.title = isPlaying ? 'Pause' : 'Play';
+    updateRecordButton();
   }
 
   function updateChannelNavButtons() {
@@ -783,12 +821,14 @@ async function main() {
   }
 
   function pauseCurrentVideo() {
+    recording.stop();
     player.pause();
     syncMediaSession(false);
     updatePlayPauseButton();
   }
 
   function suspendCurrentVideo() {
+    recording.stop();
     player.suspend();
     syncMediaSession(false);
     updatePlayPauseButton();
@@ -807,13 +847,13 @@ async function main() {
   }
 
   function getPlayerControlButtons() {
-    return [previousChannelButton, playPauseButton, nextChannelButton]
+    return (isTvMode ? [recordButton] : [previousChannelButton, playPauseButton, nextChannelButton, recordButton])
       .filter((button) => !button.disabled);
   }
 
   function focusPlayerControl(index) {
     const buttons = getPlayerControlButtons();
-    const preferred = playPauseButton.disabled ? buttons[0] : playPauseButton;
+    const preferred = buttons.includes(playPauseButton) ? playPauseButton : buttons[0];
     const target = Number.isInteger(index) ? buttons[index] : preferred;
     if (!target) return false;
     target.focus({ preventScroll: true });
@@ -983,6 +1023,7 @@ async function main() {
     }
     if (tvPanel === 'none' && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
       event.preventDefault();
+      if (key === 'ArrowDown' && !recordButton.disabled) setTvPanel('playback');
       if (key === 'Enter' || key === ' ') setTvPanel('favorite');
     }
   }
@@ -1161,11 +1202,13 @@ async function main() {
     updatePlayPauseButton();
   });
   videoEl.addEventListener('pause', () => {
+    if (!usesNativeChannelPlayer) recording.stop();
     if (currentChannel) updatePlaybackLabel('Paused');
     syncMediaSession(false);
     updatePlayPauseButton();
   });
   videoEl.addEventListener('ended', () => {
+    recording.stop();
     if (currentChannel) updatePlaybackLabel('Ended');
     syncMediaSession(false);
     updatePlayPauseButton();
@@ -1229,6 +1272,7 @@ async function main() {
   };
   function openMultiview() {
     backExit.reset();
+    recording.stop();
     if (isTvMode) setTvPanel('none', { focus: false, showHud: false });
     else appView?.setMenuOpen(false);
     multiview.open(catalog, currentChannel);
@@ -1276,6 +1320,7 @@ async function main() {
   updateFullscreenControl();
   window.__ftaIptvTvClosePanel = () => handleTvRemoteAction('close', { nativeBack: true });
   window.addEventListener('pagehide', () => {
+    recording.stop();
     multiview.suspend();
     overlayIdle.dispose();
     for (const type of overlayCompositionEvents) document.removeEventListener(type, overlayComposition, true);

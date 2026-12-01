@@ -14,7 +14,7 @@
     }
   </script>
   <link rel="icon" href="https://mangezi.xyz/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="style.css?v=20261125a" />
+  <link rel="stylesheet" href="style.css?v=20261201a" />
   <script src="assets/vendor/hls.min.js"></script>
 </head>
 <body>
@@ -39,6 +39,10 @@
           <button id="previous-channel-button" class="channel-nav-button" type="button" aria-label="Previous channel" disabled></button>
           <button id="play-pause-button" class="channel-nav-button" type="button" aria-label="Play" aria-pressed="false" data-playing="false" disabled></button>
           <button id="next-channel-button" class="channel-nav-button" type="button" aria-label="Next channel" disabled></button>
+        </div>
+        <div class="player-recording">
+          <button id="record-button" type="button" hidden disabled>Record</button>
+          <span id="record-status" role="status" aria-live="polite"></span>
         </div>
         <nav id="featured-service-list" class="featured-service-list" aria-label="Official TV services"></nav>
         <button id="player-orientation-toggle" class="orientation-toggle player-orientation-toggle" type="button" aria-label="Switch to landscape" title="Rotate player">
@@ -98,6 +102,6 @@
       retryButton.onclick = () => window.location.reload();
     }, 12000);
   </script>
-  <script type="module" src="app.js?v=20261125a"></script>
+  <script type="module" src="app.js?v=20261201a"></script>
 </body>
 </html>

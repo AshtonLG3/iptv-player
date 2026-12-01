@@ -241,6 +241,8 @@ public final class MainActivity extends Activity {
             if (webView != null) webView.evaluateJavascript(
                     "window.dispatchEvent(new CustomEvent('rugare-native-playback',{detail:" + state + "}));", null);
         });
+        if (Build.VERSION.SDK_INT >= 29)
+            channelPlayer.setRecorder(new LiveRecording(this, this::sendRecordingState));
         mainRoot.addView(nativeFrame, new FrameLayout.LayoutParams(1, 1));
         multiviewPlayers = new MultiviewPlayers(this, mainRoot, state -> {
             if (webView != null) webView.evaluateJavascript(
@@ -978,6 +980,17 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private boolean isBundledPlayer() {
+        return webView != null && webView.getUrl() != null
+                && webView.getUrl().startsWith("https://" + APP_ASSET_HOST + "/assets/");
+    }
+
+    private void sendRecordingState(String state, String message) {
+        if (isBundledPlayer()) webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('rugare-recording',{detail:{state:"
+                        + JSONObject.quote(state) + ",message:" + JSONObject.quote(message) + "}}));", null);
+    }
+
     private final class AndroidDeviceBridge {
         private final AtomicBoolean guideDownloading = new AtomicBoolean(false);
 
@@ -1042,6 +1055,24 @@ public final class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public boolean canRecordChannels() { return Build.VERSION.SDK_INT >= 29; }
+
+        @JavascriptInterface public void startRecording() {
+            runOnUiThread(() -> {
+                if (!isBundledPlayer()) return;
+                if (!isResumedForMultiview() || multiviewPlayers.hasTiles()) {
+                    sendRecordingState("idle", "Open a single live channel to record.");
+                    return;
+                }
+                if (!channelPlayer.startRecording()) sendRecordingState("idle",
+                        "This channel does not provide a supported recording stream.");
+            });
+        }
+
+        @JavascriptInterface public void stopRecording() {
+            runOnUiThread(() -> { if (isBundledPlayer()) channelPlayer.stopRecording(); });
+        }
+
         @JavascriptInterface
         public void playMultiviewTile(int tile, String sources, String title, int session, boolean audible) {
             runOnUiThread(() -> {
@@ -1079,8 +1110,7 @@ public final class MainActivity extends Activity {
         }
 
         private boolean isResumedForMultiview() {
-            return !suppressMediaSessionUpdates && multiviewPlayers != null && webView != null
-                    && webView.getUrl() != null && webView.getUrl().startsWith("https://" + APP_ASSET_HOST + "/assets/");
+            return !suppressMediaSessionUpdates && multiviewPlayers != null && isBundledPlayer();
         }
         @JavascriptInterface public void setChannelBounds(String json) {
             runOnUiThread(() -> {
