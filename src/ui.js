@@ -1,7 +1,7 @@
-import { QUALITY_OPTIONS } from './quality.js?v=20261201e';
-import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261201e';
-import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261201e';
-import { getMediaSection } from './catalog.js?v=20261201e';
+import { QUALITY_OPTIONS } from './quality.js?v=20261201f';
+import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261201f';
+import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261201f';
+import { getMediaSection } from './catalog.js?v=20261201f';
 
 export const CONTENT_CATEGORIES = Object.freeze([
   'News',
@@ -94,7 +94,7 @@ function getPrimaryCategory(channel) {
   return getContentCategory(channel);
 }
 
-function createChannelArtwork(channel) {
+export function createChannelArtwork(channel) {
   const artwork = document.createElement('span');
   artwork.className = 'channel-artwork';
 

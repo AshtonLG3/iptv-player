@@ -1,3 +1,5 @@
+import { createChannelArtwork } from './ui.js?v=20261201f';
+
 export function createTvPlaybackBar({ actions, onChannel }) {
   const element = document.createElement('section');
   element.className = 'tv-playback-bar';
@@ -62,7 +64,8 @@ export function createTvPlaybackBar({ actions, onChannel }) {
       for (const channel of channels) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = channel.name;
+        button.setAttribute('aria-label', channel.name);
+        button.append(createChannelArtwork(channel));
         if (channel.url === current?.url) button.setAttribute('aria-current', 'true');
         button.addEventListener('click', () => onChannel(channel));
         history.append(button);

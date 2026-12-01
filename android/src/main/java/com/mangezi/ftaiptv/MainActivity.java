@@ -899,8 +899,15 @@ public final class MainActivity extends Activity {
             webView.onResume();
             evaluatePlayerCommand("__ftaIptvResumeChannel");
             if (isTelevisionDevice) webView.requestFocus();
+            restoreRecordingMenuFocus();
         }
         if (updateManager != null) updateManager.resumePendingInstall();
+    }
+
+    private void restoreRecordingMenuFocus() {
+        if (!isTelevisionDevice || webView == null) return;
+        webView.evaluateJavascript(
+                "window.dispatchEvent(new Event('rugare-recording-library-focus'));", null);
     }
 
     @Override
@@ -1108,6 +1115,7 @@ public final class MainActivity extends Activity {
                                         ? "Recording deleted." : "Could not delete this recording."))
                         .show();
                 prompt.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
+                prompt.setOnDismissListener(dialog -> restoreRecordingMenuFocus());
             });
         }
 

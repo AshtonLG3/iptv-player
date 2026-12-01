@@ -1,3 +1,8 @@
+const recordingIcons = {
+  Play: '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M8 4.5v15l12-7.5z"/></svg>',
+  Delete: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg>',
+};
+
 export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, sourcesFor, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'recordings-dialog';
@@ -44,6 +49,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   let confirmation = null;
   let touchEdit = null;
   let mode = 'combined';
+  let lastControl = closeButton;
 
   function formKey() {
     return JSON.stringify([channel.value, when.value, start.value, duration.value]);
@@ -103,7 +109,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
       const date = job.start ? new Date(job.start).toLocaleString() : '';
       detail.textContent = [state, date, job.minutes ? `${job.minutes} min` : ''].filter(Boolean).join(' · ');
       row.append(label, detail);
-      if (job.message && job.state !== 'scheduled') {
+      if (job.message && job.state !== 'scheduled' && job.state !== 'saved') {
         const message = document.createElement('small');
         message.textContent = job.message;
         row.append(message);
@@ -124,7 +130,8 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
         button.type = 'button';
         button.dataset.job = job.id;
         button.dataset.action = name;
-        button.textContent = name;
+        if (job.state === 'saved') button.innerHTML = recordingIcons[name];
+        else button.textContent = name;
         button.setAttribute('aria-label', `${name} · ${job.title}`);
         button.addEventListener('click', () => {
           if (job.state === 'scheduled' && job.start === confirmation?.timestamp
@@ -147,6 +154,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   }
 
   closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('focusin', ({ target }) => {
+    if (target.matches('input,select,button')) lastControl = target;
+  });
   dialog.addEventListener('close', () => {
     clearInterval(interval);
     onClose?.();
@@ -176,6 +186,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   form.addEventListener('input', onEdit);
   form.addEventListener('change', onEdit);
   permission.addEventListener('click', () => bridge.requestRecordingAlarms());
+  window.addEventListener('rugare-recording-library-focus', () => {
+    if (dialog.open) (lastControl.isConnected ? lastControl : closeButton).focus();
+  });
   window.addEventListener('rugare-recording-library-result', ({ detail }) => {
     if (!dialog.open) return;
     libraryFeedback.textContent = detail;

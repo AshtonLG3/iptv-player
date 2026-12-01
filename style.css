@@ -1475,6 +1475,18 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   background: var(--chip-selected-bg);
 }
 .tv-playback-row button:disabled { opacity: .55; }
+.tv-history-row button {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  padding: 0.2rem;
+}
+html.tv-mode .tv-history-row .channel-artwork {
+  width: 100%;
+  height: 1.85rem;
+  color: inherit;
+}
+.tv-history-row .channel-artwork img { background: transparent; }
 .tv-history-row > span { color: var(--muted); padding-block: 0.5rem; }
 html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
   display: block;
@@ -1529,6 +1541,15 @@ html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
 .recordings-dialog ul { display: grid; gap: 0.45rem; list-style: none; margin: 0; padding: 0; }
 .recordings-dialog li { display: grid; gap: 0.35rem; background: var(--panel-strong); padding: 0.6rem; border-radius: 0.4rem; }
 .recording-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.recording-actions button[data-action="Play"],
+.recording-actions button[data-action="Delete"] {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem;
+}
+.recording-actions svg { width: 1.15rem; height: 1.15rem; }
 .recording-location { margin-bottom: 0; }
 
 .player-website-link,
