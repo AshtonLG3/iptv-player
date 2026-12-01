@@ -1,4 +1,4 @@
-import { createChannelArtwork } from './ui.js?v=20261202a';
+import { createChannelArtwork } from './ui.js?v=20261202b';
 
 const icons = {
   guide: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-12 0v11m6-11v11M3 15h18"/>',

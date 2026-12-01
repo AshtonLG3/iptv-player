@@ -1392,7 +1392,6 @@ html.tv-mode #player-status {
   pointer-events: none;
 }
 
-#record-button,
 #record-status:not(:empty) {
   background: rgba(13, 15, 18, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -1403,29 +1402,7 @@ html.tv-mode #player-status {
   padding: 0.45rem 0.8rem;
 }
 
-#record-button {
-  min-height: 42px;
-  pointer-events: auto;
-}
-
-#record-button::before {
-  content: '';
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  border-radius: 50%;
-  margin-inline-end: 0.5em;
-  background: #ff626b;
-}
-
-#record-button:focus-visible,
-html.tv-mode #record-button:focus {
-  outline: 3px solid white;
-  outline-offset: 2px;
-}
-
 #record-status { text-align: center; }
-html.tv-mode #record-button,
 html.multiview-playing .player-recording { display: none; }
 
 .tv-playback-bar { display: none; }
@@ -1856,7 +1833,7 @@ html.tv-mode .fullscreen-toggle {
   color: var(--danger);
   cursor: pointer;
 }
-#instant-record-button::before {
+:is(#instant-record-button, .fullscreen-record-button)::before {
   content: "";
   width: 0.85rem;
   height: 0.85rem;
@@ -1865,9 +1842,9 @@ html.tv-mode .fullscreen-toggle {
   box-shadow: inset 0 0 0 2px var(--panel);
   background: currentColor;
 }
-#instant-record-button[data-recording="true"]::before { border-radius: 2px; }
-#instant-record-button:disabled { opacity: 0.5; }
-html.android-app:not(.tv-mode) .player-frame { touch-action: manipulation; }
+:is(#instant-record-button, .fullscreen-record-button)[data-recording="true"]::before { border-radius: 2px; }
+:is(#instant-record-button, .fullscreen-record-button):disabled { opacity: 0.5; }
+:is(html:not(.tv-mode), html.mobile-fullscreen) .player-frame { touch-action: manipulation; }
 .recording-quick-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }
 
 .settings-toggle {
@@ -2797,6 +2774,7 @@ html.mobile-fullscreen { --tv-category-width: min(25vw, 240px); --tv-list-width:
 html.mobile-fullscreen .player-panel { inset: 0 !important; }
 html.mobile-fullscreen .mobile-fullscreen-controls { display: flex; position: fixed; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); gap: 4px; z-index: 60; padding: 4px; border-radius: 6px; background: rgba(13,15,18,.6); }
 html.mobile-fullscreen .mobile-fullscreen-controls button { width: 40px; height: 36px; border: 0; background: transparent; color: white; font-size: 22px; }
+html.mobile-fullscreen .mobile-fullscreen-controls .fullscreen-record-button:not([hidden]) { display: grid; place-items: center; color: var(--danger); }
 html.mobile-fullscreen .mobile-menu-back { display: block; position: absolute; right: 6px; top: 6px; width: 32px; padding: 0; text-align: center; z-index: 2; }
 html.mobile-fullscreen .sidebar { padding: 10px; }
 html.mobile-fullscreen .channel-select-button { padding: 6px; }
