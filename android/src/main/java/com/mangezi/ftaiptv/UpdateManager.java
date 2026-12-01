@@ -158,7 +158,6 @@ final class UpdateManager {
         String versionName = json.getString("versionName").trim();
         String apkUrl = json.getString("apkUrl").trim();
         String sha256 = json.getString("sha256").trim().toUpperCase(Locale.US);
-        String releaseNotes = json.optString("releaseNotes", "").trim();
 
         if (!activity.getPackageName().equals(packageName)) {
             throw new IOException("Update package does not match Rugare TV");
@@ -174,7 +173,7 @@ final class UpdateManager {
         if (!sha256.matches("[0-9A-F]{64}")) {
             throw new IOException("Update metadata has an invalid SHA-256 hash");
         }
-        return new UpdateInfo(versionCode, versionName, apkUrl, sha256, releaseNotes);
+        return new UpdateInfo(versionCode, versionName, apkUrl, sha256);
     }
 
     private void handleUpdateInfo(UpdateInfo updateInfo, boolean userInitiated) {
@@ -195,12 +194,9 @@ final class UpdateManager {
         if (!canUseActivity()) return;
         if (updateDialog != null && updateDialog.isShowing()) return;
 
-        String message = updateInfo.releaseNotes.isEmpty()
-                ? activity.getString(R.string.update_dialog_message)
-                : updateInfo.releaseNotes + "\n\n" + activity.getString(R.string.update_dialog_message);
         updateDialog = new AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.update_dialog_title, updateInfo.versionName))
-                .setMessage(message)
+                .setMessage(R.string.update_dialog_message)
                 .setNegativeButton(R.string.update_later, null)
                 .setPositiveButton(R.string.update_now, (dialog, which) -> prepareUpdate(updateInfo))
                 .create();
@@ -507,20 +503,17 @@ final class UpdateManager {
         final String versionName;
         final String apkUrl;
         final String sha256;
-        final String releaseNotes;
 
         UpdateInfo(
                 int versionCode,
                 String versionName,
                 String apkUrl,
-                String sha256,
-                String releaseNotes
+                String sha256
         ) {
             this.versionCode = versionCode;
             this.versionName = versionName;
             this.apkUrl = apkUrl;
             this.sha256 = sha256;
-            this.releaseNotes = releaseNotes;
         }
     }
 }

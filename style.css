@@ -1447,6 +1447,11 @@ html.multiview-playing .player-recording { display: none; }
 .recordings-dialog [hidden] { display: none; }
 .recording-time { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: start; }
 .recording-time label { flex: 1 1 7rem; min-width: 0; }
+.recording-time [data-start-time] { flex-basis: 14.5rem; }
+.recording-time input, .recording-time select { width: 100%; }
+@media (max-width: 600px) {
+  .recording-time [data-start-time] { flex-basis: 100%; }
+}
 .recordings-dialog input, .recordings-dialog select, .recordings-dialog button {
   box-sizing: border-box;
   min-height: 2.75rem;
