@@ -133,6 +133,30 @@ public final class RecordingAlarm extends BroadcastReceiver {
         }
     }
 
+    static void dismiss(Context context, String id) {
+        JSONObject job = job(context, id);
+        if (job == null) return;
+        String state = job.optString("state");
+        if ("failed".equals(state) || "missed".equals(state) || "cancelled".equals(state)) {
+            store(context).edit().remove(id).apply();
+            if (jobs(context).stream().noneMatch(RecordingAlarm::active)) cleanupAbandonedFiles(context);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void cleanupAbandonedFiles(Context context) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        Uri downloads = MediaStore.setIncludePending(MediaStore.Downloads.EXTERNAL_CONTENT_URI);
+        String selection = MediaStore.Downloads.RELATIVE_PATH + " = ? AND "
+                + MediaStore.Downloads.IS_PENDING + " = 1 AND "
+                + MediaStore.Downloads.DISPLAY_NAME + " LIKE ? AND "
+                + MediaStore.Downloads.OWNER_PACKAGE_NAME + " = ?";
+        try {
+            context.getContentResolver().delete(downloads, selection,
+                    new String[]{Environment.DIRECTORY_DOWNLOADS + "/Rugare TV/", "Rugare TV - %.ts", context.getPackageName()});
+        } catch (RuntimeException unavailable) { /* Leave files the provider won't let this app manage. */ }
+    }
+
     private static String savedFileSelection() {
         return MediaStore.Downloads.RELATIVE_PATH + " = ? AND " + MediaStore.Downloads.IS_PENDING + " = 0 AND "
                 + MediaStore.Downloads.DISPLAY_NAME + " LIKE ?";
@@ -184,6 +208,7 @@ public final class RecordingAlarm extends BroadcastReceiver {
             job.put("start", start);
             job.put("minutes", minutes);
             job.put("state", "scheduled");
+            job.put("instant", now);
             if (!save(context, job)) return "Could not save the recording request.";
             if (now) {
                 if (!launch(context, job)) return "Android could not start the recording.";
@@ -228,6 +253,7 @@ public final class RecordingAlarm extends BroadcastReceiver {
     static void restore(Context context) {
         if (Build.VERSION.SDK_INT < 29) return;
         List<JSONObject> jobs = reconcile(context);
+        if (jobs.stream().noneMatch(RecordingAlarm::active)) cleanupAbandonedFiles(context);
         if (!canSchedule(context)) return;
         for (JSONObject job : jobs) {
             if (!"scheduled".equals(job.optString("state"))) continue;

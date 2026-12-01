@@ -3,12 +3,16 @@ const recordingIcons = {
   Delete: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg>',
 };
 
-export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, sourcesFor, onClose }) {
+export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, sourcesFor, onInstant, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'recordings-dialog';
   dialog.setAttribute('aria-labelledby', 'recordings-title');
   dialog.innerHTML = `
     <header><h2 id="recordings-title">Recordings</h2><button type="button" data-close>Close</button></header>
+    <div class="recording-quick-actions" hidden>
+      <button type="button" data-instant>Record now</button>
+      <button type="button" data-options>Recording options</button>
+    </div>
     <form>
       <label>Find a live channel <input type="search" placeholder="Search channels" autocomplete="off"></label>
       <label>Channel <select name="channel" required></select></label>
@@ -39,6 +43,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   const activity = dialog.querySelector('[data-recording-list]');
   const activityTitle = dialog.querySelector('[data-activity-title]');
   const closeButton = dialog.querySelector('[data-close]');
+  const quickActions = dialog.querySelector('.recording-quick-actions');
+  const instantButton = quickActions.querySelector('[data-instant]');
+  const recordingLocation = dialog.querySelector('.recording-location');
   const states = {
     scheduled: 'Scheduled', starting: 'Starting', recording: 'Recording', saving: 'Saving',
     saved: 'Saved', missed: 'Missed', failed: 'Failed', cancelled: 'Cancelled',
@@ -85,11 +92,19 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   function refresh() {
     const canSchedule = updateForm();
     const raw = bridge.listRecordings(mode !== 'record');
+    const listed = JSON.parse(raw);
+    if (mode === 'quick') {
+      const active = listed.find(({state}) => ['starting', 'recording', 'saving'].includes(state));
+      instantButton.textContent = active?.state === 'starting' ? 'Starting recording…'
+        : active?.state === 'saving' ? 'Saving recording…' : active ? 'Stop recording' : 'Record now';
+      instantButton.disabled = active ? active.state !== 'recording' : !getCurrentChannel();
+      return;
+    }
     const snapshot = `${canSchedule}:${raw}`;
     if (snapshot === lastList) return;
     lastList = snapshot;
     const focus = activity.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
-    const jobs = JSON.parse(raw).filter(({ state }) => {
+    const jobs = listed.filter(({ state }) => {
       if (mode === 'library') return state === 'saved';
       if (mode === 'record') return state !== 'saved';
       return true;
@@ -123,6 +138,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
         scheduled: ['Cancel schedule', () => bridge.stopRecordingJob(job.id)],
         starting: ['Stop recording', () => bridge.stopRecordingJob(job.id)],
         recording: ['Stop recording', () => bridge.stopRecordingJob(job.id)],
+        failed: ['Dismiss', () => bridge.dismissRecordingJob(job.id)],
+        missed: ['Dismiss', () => bridge.dismissRecordingJob(job.id)],
+        cancelled: ['Dismiss', () => bridge.dismissRecordingJob(job.id)],
       }[job.state];
       const actions = job.state === 'saved' ? [
         ['Play', () => bridge.openRecording(job.id)],
@@ -160,6 +178,14 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   }
 
   closeButton.addEventListener('click', () => dialog.close());
+  instantButton.addEventListener('click', () => {
+    dialog.close();
+    onInstant?.();
+  });
+  quickActions.querySelector('[data-options]').addEventListener('click', () => {
+    setMode('record');
+    when.focus();
+  });
   dialog.addEventListener('focusin', ({ target }) => {
     if (target.matches('input,select,button')) lastControl = target;
   });
@@ -232,27 +258,35 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     bridge.createRecording(entry.name, JSON.stringify(sourcesFor(entry)), timestamp, minutes);
   });
 
+  function setMode(nextMode) {
+    mode = nextMode;
+    dialog.dataset.mode = mode;
+    const quick = mode === 'quick';
+    quickActions.hidden = !quick;
+    form.hidden = quick || mode === 'library';
+    dialog.querySelector('#recordings-title').textContent = mode === 'record' || quick ? 'Record' : 'Recordings';
+    activityTitle.hidden = quick || mode === 'library';
+    activityTitle.textContent = mode === 'record' ? 'Recording jobs' : 'Recording activity';
+    activity.hidden = quick;
+    recordingLocation.hidden = quick;
+    lastList = null;
+    search.value = '';
+    libraryFeedback.textContent = '';
+    updateChannels(getCurrentChannel()?.url || '');
+    feedback.textContent = confirmed() ? confirmation.text : '';
+    refresh();
+  }
+
   return {
     isOpen: () => dialog.open,
     isLibraryOpen: () => dialog.open && mode === 'library',
     canAutoClose: () => !libraryActionPending,
     open(nextMode = 'combined') {
       if (dialog.open) return;
-      mode = nextMode;
-      dialog.dataset.mode = mode;
       libraryActionPending = false;
-      form.hidden = mode === 'library';
-      dialog.querySelector('#recordings-title').textContent = mode === 'record' ? 'Record' : 'Recordings';
-      activityTitle.hidden = mode === 'library';
-      activityTitle.textContent = mode === 'record' ? 'Recording jobs' : 'Recording activity';
-      lastList = null;
-      search.value = '';
-      libraryFeedback.textContent = '';
-      updateChannels(getCurrentChannel()?.url || '');
-      feedback.textContent = confirmed() ? confirmation.text : '';
+      setMode(nextMode);
       dialog.showModal();
-      refresh();
-      closeButton.focus();
+      (mode === 'quick' && !instantButton.disabled ? instantButton : closeButton).focus();
       interval = window.setInterval(refresh, 1000);
     },
     close() { if (dialog.open) dialog.close(); },

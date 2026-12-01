@@ -362,7 +362,9 @@ public final class MainActivity extends Activity {
             }
         }
         if (isTelevisionDevice && isTvNavigationKey(event.getKeyCode())) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) forwardTvNavigationKey(event);
+            if (event.getAction() == KeyEvent.ACTION_DOWN || isTvOkKey(event.getKeyCode())) {
+                forwardTvNavigationKey(event);
+            }
             return true; // Consume key-up too, preventing duplicate WebView activation.
         }
         if (!isTelevisionDevice || event.getAction() != KeyEvent.ACTION_DOWN) {
@@ -681,7 +683,11 @@ public final class MainActivity extends Activity {
                 || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
                 || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
                 || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-                || keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                || isTvOkKey(keyCode);
+    }
+
+    private static boolean isTvOkKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                 || keyCode == KeyEvent.KEYCODE_ENTER
                 || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
     }
@@ -689,10 +695,12 @@ public final class MainActivity extends Activity {
     private void forwardTvNavigationKey(KeyEvent event) {
         if (webView == null) return;
         final KeyEvent down = new KeyEvent(event);
+        String phase = !isTvOkKey(event.getKeyCode()) ? "" :
+                event.getAction() == KeyEvent.ACTION_UP ? "up" : "down";
         String script = "Boolean(window.__ftaIptvTvKey && window.__ftaIptvTvKey("
-                + event.getKeyCode() + "," + event.getRepeatCount() + "))";
+                + event.getKeyCode() + "," + event.getRepeatCount() + "," + JSONObject.quote(phase) + "))";
         webView.evaluateJavascript(script, handled -> {
-            if (webView != null && !"true".equals(handled)) {
+            if (webView != null && down.getAction() == KeyEvent.ACTION_DOWN && !"true".equals(handled)) {
                 // Native select dialogs/text fields need a real down/up pair.
                 webView.dispatchKeyEvent(down);
                 webView.dispatchKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP));
@@ -1075,6 +1083,12 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void stopRecordingJob(String id) {
             runOnUiThread(() -> {
                 if (isBundledPlayer()) RecordingAlarm.stop(MainActivity.this, id);
+            });
+        }
+
+        @JavascriptInterface public void dismissRecordingJob(String id) {
+            runOnUiThread(() -> {
+                if (isBundledPlayer()) RecordingAlarm.dismiss(MainActivity.this, id);
             });
         }
 
