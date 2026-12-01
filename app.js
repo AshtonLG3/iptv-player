@@ -1,39 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201j';
-import { createMultiview } from './src/multiview.js?v=20261201j';
-import { createRecording } from './src/recording.js?v=20261201j';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201j';
-import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201j';
-import { normalizeQuality } from './src/quality.js?v=20261201j';
-import * as playlistModule from './src/playlist.js?v=20261201j';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201j';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201m';
+import { createMultiview } from './src/multiview.js?v=20261201m';
+import { createRecording } from './src/recording.js?v=20261201m';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201m';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201m';
+import { normalizeQuality } from './src/quality.js?v=20261201m';
+import * as playlistModule from './src/playlist.js?v=20261201m';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201m';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201j';
+} from './src/constants.js?v=20261201m';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201j';
+} from './src/playlistAccess.js?v=20261201m';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201j';
-import { createPlayer } from './src/player.js?v=20261201j';
-import { createEpgController } from './src/epg.js?v=20261201j';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201j';
+} from './src/ui.js?v=20261201m';
+import { createPlayer } from './src/player.js?v=20261201m';
+import { createEpgController } from './src/epg.js?v=20261201m';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201m';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201j';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201j';
+} from './src/channelRoute.js?v=20261201m';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201m';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -46,7 +46,7 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201j';
+} from './src/tvRemote.js?v=20261201m';
 import {
   getTheme,
   createFavoritesApi,
@@ -55,7 +55,7 @@ import {
   setLastWatched,
   getWatchHistory,
   rememberWatchedChannel,
-} from './src/storage.js?v=20261201j';
+} from './src/storage.js?v=20261201m';
 
 const {
   clearPrivatePlaylist,
@@ -141,6 +141,7 @@ async function main() {
     if (isTvMode) setTvPanel('none', { showHud: false });
     else appView?.setMenuOpen(false);
     recordingsMenu?.open(mode);
+    overlayIdle.activity();
   }
   let recordStatusTimer;
   const recording = createRecording({
@@ -208,10 +209,16 @@ async function main() {
   const televisionDevice = isTvMode;
   let overlayComposing = null;
   const overlayIdle = createOverlayIdle({
-    isActive: () => isTvMode && (tvPanel !== 'none' || Boolean(document.getElementById('programme-guide')?.open)),
-    canDismiss: () => !document.hidden && !multiview.isOpen() && overlayComposing !== document.activeElement,
+    isActive: () => isTvMode && (tvPanel !== 'none' || recordingsMenu?.isLibraryOpen()
+      || Boolean(document.getElementById('programme-guide')?.open)),
+    canDismiss: () => !document.hidden && !multiview.isOpen() && overlayComposing !== document.activeElement
+      && (!recordingsMenu?.isLibraryOpen() || recordingsMenu.canAutoClose()),
     onDismiss: () => {
       backExit.reset();
+      if (recordingsMenu?.isLibraryOpen()) {
+        returnToPlaybackBar = false;
+        recordingsMenu.close();
+      }
       appView?.closeQualityOptions();
       for (const detail of root.querySelectorAll('details[open]')) detail.open = false;
       const guide = document.getElementById('programme-guide');
@@ -224,6 +231,7 @@ async function main() {
   });
   const overlayActivityEvents = ['pointerdown', 'pointermove', 'wheel', 'input', 'change', 'focusin', 'toggle', 'visibilitychange'];
   for (const type of overlayActivityEvents) document.addEventListener(type, overlayIdle.activity, true);
+  window.addEventListener('rugare-recording-library-focus', overlayIdle.activity);
   function overlayComposition(event) {
     if (event.type === 'compositionstart') overlayComposing = event.target;
     else if (event.target === overlayComposing) overlayComposing = null;
@@ -1194,6 +1202,7 @@ async function main() {
       } },
       { id: 'channels', label: 'Channels', run: () => setTvPanel('channels', { overlay: true }) },
       { id: 'record', label: () => !recordingsMenu && recording.state === 'recording' ? 'Stop recording' : 'Record',
+        icon: () => !recordingsMenu && recording.state === 'recording' ? 'stop' : 'record',
         visible: () => recordingsMenu || !recordButton.hidden,
         enabled: () => recordingsMenu || recordButton.getAttribute('aria-disabled') !== 'true',
         run: () => { if (recordingsMenu) openRecordings('record'); else recordButton.click(); } },
@@ -1216,12 +1225,15 @@ async function main() {
         pictureMode = { fit: 'zoom', zoom: 'stretch', stretch: 'fit' }[pictureMode];
         videoEl.style.objectFit = { fit: 'contain', zoom: 'cover', stretch: 'fill' }[pictureMode];
         androidDeviceBridge?.setChannelPictureMode?.(pictureMode);
+        tvPlayback.message(`Picture · ${pictureLabels[pictureMode]}`);
         tvPlayback.refresh();
       } },
       { id: 'favorite', label: () => currentChannel && favoritesApi.isFavorite(currentChannel.url)
         ? 'Remove favorite' : 'Add favorite', enabled: () => Boolean(currentChannel),
+        icon: () => currentChannel && favoritesApi.isFavorite(currentChannel.url) ? 'favorite-filled' : 'favorite',
         run: () => nowPlayingFavorite.click() },
       { id: 'pause', label: () => player.isPlaying() ? 'Pause' : 'Play', enabled: () => Boolean(currentChannel),
+        icon: () => player.isPlaying() ? 'pause' : 'play',
         run: toggleCurrentVideo },
       { id: 'settings', label: 'Settings', run: () => setTvPanel('settings') },
     ],
@@ -1424,6 +1436,7 @@ async function main() {
     overlayIdle.dispose();
     for (const type of overlayCompositionEvents) document.removeEventListener(type, overlayComposition, true);
     for (const type of overlayActivityEvents) document.removeEventListener(type, overlayIdle.activity, true);
+    window.removeEventListener('rugare-recording-library-focus', overlayIdle.activity);
     delete window.__ftaIptvUpdateStatus;
     clearTimeout(channelTuneTimer);
     clearTimeout(channelNavHideTimer);

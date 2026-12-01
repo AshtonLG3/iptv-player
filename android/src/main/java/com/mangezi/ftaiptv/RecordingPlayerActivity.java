@@ -3,7 +3,9 @@ package com.mangezi.ftaiptv;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -117,7 +119,8 @@ public final class RecordingPlayerActivity extends Activity {
             StateListDrawable highlight = new StateListDrawable();
             highlight.addState(new int[]{android.R.attr.state_focused}, outline);
             highlight.addState(StateSet.WILD_CARD, new ColorDrawable(Color.TRANSPARENT));
-            control.setForeground(highlight);
+            Drawable icon = control.getForeground();
+            control.setForeground(icon == null ? highlight : new LayerDrawable(new Drawable[]{icon, highlight}));
         }
     }
 
