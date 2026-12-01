@@ -1,11 +1,9 @@
 const MAX_BYTES = 256 * 1024 * 1024;
 const MAX_DURATION_MS = 60 * 60 * 1000;
 
-export function createRecording({ video, bridge, nativePlayback, onState }) {
+export function createRecording({ video, onState }) {
   const capture = video.captureStream || video.mozCaptureStream;
-  const supported = nativePlayback
-    ? bridge?.canRecordChannels?.() === true
-    : typeof capture === 'function' && typeof MediaRecorder === 'function';
+  const supported = typeof capture === 'function' && typeof MediaRecorder === 'function';
   let state = 'idle';
   let recorder;
 
@@ -14,18 +12,8 @@ export function createRecording({ video, bridge, nativePlayback, onState }) {
     onState(state, message);
   }
 
-  if (nativePlayback && supported) {
-    window.addEventListener('rugare-recording', ({ detail }) => update(detail.state, detail.message));
-  }
-
   function start(title) {
     if (!supported || state !== 'idle') return;
-    if (nativePlayback) {
-      update('starting', 'Starting recording…');
-      bridge.startRecording();
-      return;
-    }
-
     let stream;
     try {
       if (video.mediaKeys) throw new Error();
@@ -78,10 +66,9 @@ export function createRecording({ video, bridge, nativePlayback, onState }) {
   }
 
   function stop() {
-    if (!['starting', 'recording'].includes(state)) return;
+    if (state !== 'recording') return;
     update('saving', 'Saving recording…');
-    if (nativePlayback) bridge.stopRecording();
-    else if (recorder?.state !== 'inactive') recorder?.stop();
+    if (recorder?.state !== 'inactive') recorder?.stop();
   }
 
   return { supported, start, stop, get state() { return state; } };

@@ -241,8 +241,6 @@ public final class MainActivity extends Activity {
             if (webView != null) webView.evaluateJavascript(
                     "window.dispatchEvent(new CustomEvent('rugare-native-playback',{detail:" + state + "}));", null);
         });
-        if (Build.VERSION.SDK_INT >= 29)
-            channelPlayer.setRecorder(new LiveRecording(this, this::sendRecordingState));
         mainRoot.addView(nativeFrame, new FrameLayout.LayoutParams(1, 1));
         multiviewPlayers = new MultiviewPlayers(this, mainRoot, state -> {
             if (webView != null) webView.evaluateJavascript(
@@ -896,6 +894,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         suppressMediaSessionUpdates = false;
+        RecordingAlarm.restore(this);
         if (webView != null) {
             webView.onResume();
             evaluatePlayerCommand("__ftaIptvResumeChannel");
@@ -985,12 +984,6 @@ public final class MainActivity extends Activity {
                 && webView.getUrl().startsWith("https://" + APP_ASSET_HOST + "/assets/");
     }
 
-    private void sendRecordingState(String state, String message) {
-        if (isBundledPlayer()) webView.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('rugare-recording',{detail:{state:"
-                        + JSONObject.quote(state) + ",message:" + JSONObject.quote(message) + "}}));", null);
-    }
-
     private final class AndroidDeviceBridge {
         private final AtomicBoolean guideDownloading = new AtomicBoolean(false);
 
@@ -1057,20 +1050,57 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public boolean canRecordChannels() { return Build.VERSION.SDK_INT >= 29; }
 
-        @JavascriptInterface public void startRecording() {
+        @JavascriptInterface public boolean canScheduleRecordings() {
+            return RecordingAlarm.canSchedule(MainActivity.this);
+        }
+
+        @JavascriptInterface public String listRecordings() {
+            return RecordingAlarm.list(MainActivity.this);
+        }
+
+        @JavascriptInterface public void createRecording(String title, String sources, long start, int minutes) {
             runOnUiThread(() -> {
-                if (!isBundledPlayer()) return;
-                if (!isResumedForMultiview() || multiviewPlayers.hasTiles()) {
-                    sendRecordingState("idle", "Open a single live channel to record.");
-                    return;
-                }
-                if (!channelPlayer.startRecording()) sendRecordingState("idle",
-                        "This channel does not provide a supported recording stream.");
+                if (!isBundledPlayer() || suppressMediaSessionUpdates) return;
+                recordingResult(RecordingAlarm.create(MainActivity.this, title, sources, start, minutes));
             });
         }
 
-        @JavascriptInterface public void stopRecording() {
-            runOnUiThread(() -> { if (isBundledPlayer()) channelPlayer.stopRecording(); });
+        @JavascriptInterface public void stopRecordingJob(String id) {
+            runOnUiThread(() -> {
+                if (isBundledPlayer()) RecordingAlarm.stop(MainActivity.this, id);
+            });
+        }
+
+        @JavascriptInterface public void requestRecordingAlarms() {
+            runOnUiThread(() -> {
+                if (!isBundledPlayer() || Build.VERSION.SDK_INT < 31) return;
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (ActivityNotFoundException unavailable) {
+                    recordingResult("Android Settings could not open Alarms and reminders.");
+                }
+            });
+        }
+
+        @JavascriptInterface public void openRecording(String id) {
+            runOnUiThread(() -> {
+                if (!isBundledPlayer()) return;
+                JSONObject job = RecordingAlarm.job(MainActivity.this, id);
+                if (job == null || !"saved".equals(job.optString("state"))) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(Uri.parse(job.optString("file")), "video/*")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                } catch (ActivityNotFoundException | SecurityException unavailable) {
+                    recordingResult("Open the clip from Downloads / Rugare TV in your video player.");
+                }
+            });
+        }
+
+        private void recordingResult(String message) {
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rugare-recording-result',{detail:"
+                    + JSONObject.quote(message) + "}));", null);
         }
 
         @JavascriptInterface
