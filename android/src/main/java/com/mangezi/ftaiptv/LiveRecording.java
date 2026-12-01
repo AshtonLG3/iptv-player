@@ -17,6 +17,7 @@ import androidx.media3.datasource.DataSourceInputStream;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist;
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser;
 import java.io.ByteArrayOutputStream;
@@ -25,15 +26,15 @@ import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.List;
 
 @RequiresApi(29)
 @UnstableApi
 final class LiveRecording {
-    interface Listener { void state(String state, String message); }
+    interface Listener { void state(String state, String message, Uri file); }
 
     private static final int MAX_SEGMENT_BYTES = 16 * 1024 * 1024;
-    private static final long MAX_RECORDING_BYTES = 512L * 1024 * 1024;
-    private static final long MAX_RECORDING_MS = 60 * 60 * 1000L;
+    private static final long MAX_RECORDING_BYTES = 8L * 1024 * 1024 * 1024;
     private final ContentResolver resolver;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Listener listener;
@@ -58,21 +59,22 @@ final class LiveRecording {
         this.listener = listener;
     }
 
-    void start(HlsMediaPlaylist playlist, String title) {
+    void start(List<String> sources, String title, long durationMs) {
         if (worker != null) return;
         stopping = false;
-        listener.state("recording", "Recording live channel…");
-        worker = new Thread(() -> capture(playlist, title), "rugare-recording");
+        listener.state("starting", "Opening recording stream…", null);
+        long deadline = SystemClock.elapsedRealtime() + durationMs;
+        worker = new Thread(() -> capture(sources, title, deadline), "rugare-recording");
         worker.start();
     }
 
     void stop() {
         if (worker == null || stopping) return;
         stopping = true;
-        listener.state("saving", "Saving recording…");
+        listener.state("saving", "Saving recording…", null);
     }
 
-    private void capture(HlsMediaPlaylist initial, String title) {
+    private void capture(List<String> sources, String title, long deadline) {
         String label = title == null ? "" : title.replaceAll("[^\\p{L}\\p{N} _.-]", "").trim();
         if (label.length() > 60) label = label.substring(0, 60);
         String name = "Rugare TV - " + (label.isEmpty() ? "Live TV" : label) + " - "
@@ -84,6 +86,12 @@ final class LiveRecording {
         boolean saved = false;
         String reason = "";
         try {
+            HlsPlaylistParser parser = new HlsPlaylistParser();
+            HlsMediaPlaylist initial = findPlaylist(parser, sources, deadline);
+            if (stopping) return;
+            main.post(() -> {
+                if (!stopping) listener.state("recording", "Recording live channel…", null);
+            });
             ContentValues values = new ContentValues();
             values.put(MediaStore.Downloads.DISPLAY_NAME, name);
             values.put(MediaStore.Downloads.MIME_TYPE, "video/mp2t");
@@ -95,24 +103,27 @@ final class LiveRecording {
             long started = SystemClock.elapsedRealtime();
             long lastData = started;
             Integer discontinuity = null;
-            HlsPlaylistParser parser = new HlsPlaylistParser();
             try (OutputStream file = resolver.openOutputStream(output)) {
                 if (file == null) throw new RecordingException("Could not open the recording file.");
                 try {
-                    capture: while (!stopping && SystemClock.elapsedRealtime() - started < MAX_RECORDING_MS) {
-                        HlsMediaPlaylist playlist = loadPlaylist(parser, initial.baseUri);
+                    capture: while (!stopping && SystemClock.elapsedRealtime() < deadline) {
+                        HlsPlaylist refreshed = loadPlaylist(parser, initial.baseUri);
+                        if (!(refreshed instanceof HlsMediaPlaylist))
+                            throw new RecordingException("The live playlist changed.");
+                        HlsMediaPlaylist playlist = (HlsMediaPlaylist) refreshed;
                         if (playlist.protectionSchemes != null)
                             throw new RecordingException("This stream is protected.");
                         if (playlist.mediaSequence > next)
                             throw new RecordingException("The live stream skipped part of the recording.");
                         for (long i = next - playlist.mediaSequence; i < playlist.segments.size(); i++) {
-                            if (stopping) break capture;
+                            if (stopping || SystemClock.elapsedRealtime() >= deadline) break capture;
                             HlsMediaPlaylist.Segment segment = playlist.segments.get((int) i);
                             int sequence = playlist.discontinuitySequence + segment.relativeDiscontinuitySequence;
                             if (discontinuity != null && discontinuity != sequence)
                                 throw new RecordingException("The live feed changed format.");
                             byte[] bytes = loadSegment(playlist, segment);
-                            if (written + bytes.length > MAX_RECORDING_BYTES) break capture;
+                            if (written + bytes.length > MAX_RECORDING_BYTES)
+                                throw new RecordingException("Recording reached the 8 GB file limit.");
                             try {
                                 file.write(bytes);
                             } catch (IOException error) {
@@ -127,7 +138,8 @@ final class LiveRecording {
                         if (SystemClock.elapsedRealtime() - lastData > 45000)
                             throw new RecordingException("The stream did not provide new video.");
                         long delay = Math.max(1000, Math.min(5000, playlist.targetDurationUs / 2000));
-                        for (long elapsed = 0; elapsed < delay && !stopping; elapsed += 250)
+                        for (long elapsed = 0; elapsed < delay && !stopping
+                                && SystemClock.elapsedRealtime() < deadline; elapsed += 250)
                             Thread.sleep(250);
                     }
                 } catch (StorageException error) {
@@ -154,20 +166,44 @@ final class LiveRecording {
             }
             String message = saved ? "Saved to Downloads/Rugare TV: " + name
                     : reason.isEmpty() ? "No complete video segment was recorded." : reason;
-            if (saved && !reason.isEmpty()) message += " Recording ended early.";
+            if (saved && !reason.isEmpty()) message += " " + reason;
             String result = message;
-            main.post(() -> { worker = null; listener.state("idle", result); });
+            Uri file = saved ? output : null;
+            main.post(() -> { worker = null; listener.state("idle", result, file); });
         }
     }
 
-    private HlsMediaPlaylist loadPlaylist(HlsPlaylistParser parser, String address) throws IOException {
+    private HlsMediaPlaylist findPlaylist(HlsPlaylistParser parser, List<String> sources, long deadline)
+            throws IOException {
+        for (String address : sources) {
+            if (stopping || SystemClock.elapsedRealtime() >= deadline) break;
+            try {
+                HlsPlaylist entry = loadPlaylist(parser, address);
+                if (entry instanceof HlsMediaPlaylist && supports((HlsMediaPlaylist) entry))
+                    return (HlsMediaPlaylist) entry;
+                if (!(entry instanceof HlsMultivariantPlaylist)) continue;
+                HlsMultivariantPlaylist master = (HlsMultivariantPlaylist) entry;
+                for (HlsMultivariantPlaylist.Variant variant : master.variants) {
+                    if (stopping || SystemClock.elapsedRealtime() >= deadline) break;
+                    if (variant.audioGroupId != null && master.audios.stream().anyMatch(audio ->
+                            audio.url != null && variant.audioGroupId.equals(audio.groupId))) continue;
+                    try {
+                        HlsPlaylist child = loadPlaylist(new HlsPlaylistParser(master, null), variant.url.toString());
+                        if (child instanceof HlsMediaPlaylist && supports((HlsMediaPlaylist) child))
+                            return (HlsMediaPlaylist) child;
+                    } catch (IOException error) { /* Try another rendition. */ }
+                }
+            } catch (IOException error) { /* Try an alternate source. */ }
+        }
+        throw new RecordingException(stopping ? "Recording stopped before video arrived."
+                : "No compatible live stream was available. Recording requires unencrypted MPEG-TS with combined audio and video.");
+    }
+
+    private HlsPlaylist loadPlaylist(HlsPlaylistParser parser, String address) throws IOException {
         DefaultHttpDataSource source = http.createDataSource();
         try (DataSourceInputStream input = new DataSourceInputStream(source, request(address, 0, C.LENGTH_UNSET))) {
             input.open();
-            HlsPlaylist parsed = parser.parse(source.getUri(), input);
-            if (!(parsed instanceof HlsMediaPlaylist))
-                throw new RecordingException("The live playlist changed.");
-            return (HlsMediaPlaylist) parsed;
+            return parser.parse(source.getUri(), input);
         }
     }
 

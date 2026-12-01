@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "com.mangezi.ftaiptv",
-  "versionCode": 81,
-  "versionName": "1.6.53",
-  "apkUrl": "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.53.apk",
-  "sha256": "BC05433BC9D59750D8F369D0D8E658ABBFE53A008DAEC4D210664CA5931E75FA",
-  "releaseNotes": "Record supported live channels in the player. On TV, press Down to access Record or Stop recording. Android recordings save in Downloads/Rugare TV. The Kozoom playback recovery screen links to the official live event schedule.",
-  "publishedAt": "2026-12-01T13:47:14.2884411Z"
+  "versionCode": 82,
+  "versionName": "1.6.54",
+  "apkUrl": "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.54.apk",
+  "sha256": "BC24DE0D73B96ED4199B4690FE6C65A00978CAD74032C88541B631BA4A62CB69",
+  "releaseNotes": "Open Recordings to choose a live channel, start now or schedule a date and time, and set the duration. Android can keep recording while you switch channels or apps. On TV, press Down to open Recordings.",
+  "publishedAt": "2026-12-01T14:19:38.0526962Z"
 }

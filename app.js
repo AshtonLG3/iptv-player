@@ -1,37 +1,38 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201a';
-import { createMultiview } from './src/multiview.js?v=20261201a';
-import { createRecording } from './src/recording.js?v=20261201a';
-import { normalizeQuality } from './src/quality.js?v=20261201a';
-import * as playlistModule from './src/playlist.js?v=20261201a';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201a';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201b';
+import { createMultiview } from './src/multiview.js?v=20261201b';
+import { createRecording } from './src/recording.js?v=20261201b';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201b';
+import { normalizeQuality } from './src/quality.js?v=20261201b';
+import * as playlistModule from './src/playlist.js?v=20261201b';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201b';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201a';
+} from './src/constants.js?v=20261201b';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201a';
+} from './src/playlistAccess.js?v=20261201b';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201a';
-import { createPlayer } from './src/player.js?v=20261201a';
-import { createEpgController } from './src/epg.js?v=20261201a';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201a';
+} from './src/ui.js?v=20261201b';
+import { createPlayer } from './src/player.js?v=20261201b';
+import { createEpgController } from './src/epg.js?v=20261201b';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201b';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201a';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201a';
+} from './src/channelRoute.js?v=20261201b';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201b';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -44,14 +45,14 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201a';
+} from './src/tvRemote.js?v=20261201b';
 import {
   getTheme,
   createFavoritesApi,
   setTheme,
   getLastWatched,
   setLastWatched,
-} from './src/storage.js?v=20261201a';
+} from './src/storage.js?v=20261201b';
 
 const {
   clearPrivatePlaylist,
@@ -117,11 +118,23 @@ async function main() {
   let syncingTvPanel = false;
   const androidDeviceBridge = globalThis.AndroidDevice;
   const usesNativeChannelPlayer = typeof androidDeviceBridge?.playChannel === 'function';
+  const recordingsMenu = typeof androidDeviceBridge?.createRecording === 'function'
+    && androidDeviceBridge.canRecordChannels?.()
+    ? createRecordingsMenu({
+      bridge: androidDeviceBridge,
+      getChannels: () => catalog.filter((channel) => getMediaSection(channel) === 'live'),
+      getCurrentChannel: () => currentChannel,
+      sourcesFor: (channel) => getPlaybackSources(channel, qualityApi.get()),
+    }) : null;
+  function openRecordings() {
+    backExit.reset();
+    if (isTvMode) setTvPanel('none', { showHud: false });
+    else appView?.setMenuOpen(false);
+    recordingsMenu?.open();
+  }
   let recordStatusTimer;
   const recording = createRecording({
     video: videoEl,
-    bridge: androidDeviceBridge,
-    nativePlayback: usesNativeChannelPlayer,
     onState(state, message) {
       clearTimeout(recordStatusTimer);
       recordStatus.textContent = message;
@@ -132,19 +145,27 @@ async function main() {
     },
   });
   function updateRecordButton() {
+    if (recordingsMenu) {
+      recordButton.hidden = false;
+      recordButton.disabled = false;
+      recordButton.textContent = 'Recordings';
+      return;
+    }
     const state = recording.state;
     const canStart = currentChannel && getMediaSection(currentChannel) === 'live'
       && currentChannelHasPlayed && statusEl.hidden && player.isPlaying();
-    recordButton.hidden = !recording.supported || (!canStart && state === 'idle');
+    recordButton.hidden = usesNativeChannelPlayer || !recording.supported || (!canStart && state === 'idle');
     recordButton.disabled = recordButton.hidden;
     recordButton.setAttribute('aria-disabled', String(['starting', 'saving'].includes(state)));
     recordButton.textContent = { starting: 'Starting…', recording: 'Stop recording', saving: 'Saving…' }[state] || 'Record';
   }
   recordButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (recording.state === 'recording') recording.stop();
+    if (recordingsMenu) openRecordings();
+    else if (recording.state === 'recording') recording.stop();
     else if (recording.state === 'idle' && currentChannel && player.isPlaying()) recording.start(currentChannel.name);
   });
+  if (recordingsMenu) updateRecordButton();
   document.documentElement.classList.toggle('native-channel-player', usesNativeChannelPlayer);
   let lastBounds = '';
   function syncNativeBounds() {
@@ -934,6 +955,16 @@ async function main() {
     overlayIdle.activity();
     const key = getTvNavigationKey(event);
     if (['Escape', 'BrowserBack'].includes(key) && event.repeat) { event.preventDefault(); return; }
+    if (recordingsMenu?.isOpen()) {
+      if (['Escape', 'BrowserBack'].includes(key)) {
+        event.preventDefault();
+        recordingsMenu.close();
+      } else if (isTvMode && ['ArrowUp', 'ArrowDown'].includes(key)) {
+        event.preventDefault();
+        recordingsMenu.moveFocus(key === 'ArrowUp' ? -1 : 1);
+      }
+      return;
+    }
     if (multiview.isOpen()) {
       if (key === 'Escape' || key === 'BrowserBack') {
         if (handleAppBack()) event.preventDefault();
@@ -1023,7 +1054,8 @@ async function main() {
     }
     if (tvPanel === 'none' && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
       event.preventDefault();
-      if (key === 'ArrowDown' && !recordButton.disabled) setTvPanel('playback');
+      if (key === 'ArrowDown' && recordingsMenu) openRecordings();
+      else if (key === 'ArrowDown' && !recordButton.disabled) setTvPanel('playback');
       if (key === 'Enter' || key === ' ') setTvPanel('favorite');
     }
   }
@@ -1062,6 +1094,7 @@ async function main() {
         playlistAccessApi,
         onSelectChannel: selectChannel,
         onMultiview: openMultiview,
+        onRecordings: recordingsMenu ? openRecordings : null,
         onVisibleChannelsChange: setVisibleChannels,
         onFavoriteChange: () => updateNowPlayingSummary(currentChannel),
         onBack: () => { if (!handleAppBack()) androidDeviceBridge?.exitApp?.(); },
@@ -1259,6 +1292,10 @@ async function main() {
     else toggleTvPanel('settings');
   };
   function handleAppBack() {
+    if (recordingsMenu?.isOpen()) {
+      recordingsMenu.close();
+      return true;
+    }
     if (isTvMode) return handleTvRemoteAction('close');
     if (multiview.isOpen() && !androidDeviceBridge) return multiview.back();
     if (backExit.press().exit) return false;
@@ -1318,7 +1355,13 @@ async function main() {
   }
   layoutEl.appendChild(touchControls);
   updateFullscreenControl();
-  window.__ftaIptvTvClosePanel = () => handleTvRemoteAction('close', { nativeBack: true });
+  window.__ftaIptvTvClosePanel = () => {
+    if (recordingsMenu?.isOpen()) {
+      recordingsMenu.close();
+      return true;
+    }
+    return handleTvRemoteAction('close', { nativeBack: true });
+  };
   window.addEventListener('pagehide', () => {
     recording.stop();
     multiview.suspend();
