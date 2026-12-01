@@ -127,7 +127,9 @@ test('Back opens categories and root, then returns to playback without exiting',
   assert.equal(getTvBackPanel('settings'), 'none');
   assert.equal(getTvBackPanel('countries'), 'settings');
   assert.equal(getTvBackPanel('favorite'), 'none');
-  for (const child of ['categories', 'channels', 'apps', 'playback', 'services']) {
+  assert.equal(getTvBackPanel('playback'), 'none');
+  assert.equal(getTvBackPanel('guide'), 'playback');
+  for (const child of ['categories', 'channels', 'apps', 'services']) {
     assert.equal(getTvBackPanel(child), 'browse');
   }
   assert.equal(getTvBackPanel('preferences'), 'settings');

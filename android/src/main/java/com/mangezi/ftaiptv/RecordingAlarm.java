@@ -3,15 +3,21 @@ package com.mangezi.ftaiptv;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Recording jobs are owned by the app process, not by the player activity. */
@@ -58,14 +64,61 @@ public final class RecordingAlarm extends BroadcastReceiver {
         return alarms != null && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms());
     }
 
-    static String list(Context context) {
+    static String list(Context context, boolean includeSavedFiles) {
         JSONArray result = new JSONArray();
+        Set<String> linkedFiles = new HashSet<>();
         for (JSONObject job : jobs(context)) {
             job.remove("sources");
             job.remove("owner");
+            linkedFiles.add(job.optString("file"));
             result.put(job);
         }
+        if (includeSavedFiles && Build.VERSION.SDK_INT >= 29) {
+            String[] columns = { MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME,
+                    MediaStore.Downloads.DATE_ADDED };
+            try (Cursor files = context.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    columns, savedFileSelection(), savedFileArgs(), MediaStore.Downloads.DATE_ADDED + " DESC")) {
+                for (int count = 0; files != null && count < MAX_JOBS && files.moveToNext(); count++) {
+                    long id = files.getLong(0);
+                    Uri file = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id);
+                    if (linkedFiles.contains(file.toString())) continue;
+                    JSONObject entry = new JSONObject();
+                    entry.put("id", "file-" + id);
+                    entry.put("state", "saved");
+                    String name = files.getString(1);
+                    entry.put("title", name.replaceFirst("^Rugare TV - ", "")
+                            .replaceFirst(" - \\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}-\\d{2}-\\d{3}\\.ts$", ""));
+                    entry.put("start", files.getLong(2) * 1000L);
+                    result.put(entry);
+                }
+            } catch (Exception unavailable) { /* Job-backed recordings are still available. */ }
+        }
         return result.toString();
+    }
+
+    static Uri savedRecording(Context context, String id) {
+        JSONObject job = job(context, id);
+        if (job != null && "saved".equals(job.optString("state")))
+            return Uri.parse(job.optString("file"));
+        if (id == null || !id.startsWith("file-") || Build.VERSION.SDK_INT < 29) return null;
+        try {
+            Uri file = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    Long.parseLong(id.substring("file-".length())));
+            try (Cursor match = context.getContentResolver().query(file, new String[]{MediaStore.Downloads._ID},
+                    savedFileSelection(), savedFileArgs(), null)) {
+                if (match != null && match.moveToFirst()) return file;
+            }
+        } catch (RuntimeException unavailable) { /* The file may have been removed. */ }
+        return null;
+    }
+
+    private static String savedFileSelection() {
+        return MediaStore.Downloads.RELATIVE_PATH + " = ? AND " + MediaStore.Downloads.IS_PENDING + " = 0 AND "
+                + MediaStore.Downloads.DISPLAY_NAME + " LIKE ?";
+    }
+
+    private static String[] savedFileArgs() {
+        return new String[]{ Environment.DIRECTORY_DOWNLOADS + "/Rugare TV/", "Rugare TV - %.ts" };
     }
 
     static String create(Context context, String title, String sourcesJson, long start, int minutes) {

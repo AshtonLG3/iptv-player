@@ -7,6 +7,8 @@ import {
   createFavoritesApi,
   getLastWatched,
   setLastWatched,
+  getWatchHistory,
+  rememberWatchedChannel,
   getTheme,
   setTheme,
 } from '../src/storage.js';
@@ -19,6 +21,17 @@ function createFakeStorage() {
     removeItem: (key) => map.delete(key),
   };
 }
+
+test('recent channels are bounded, deduplicated and stored independently of the last channel', () => {
+  const storage = createFakeStorage();
+  storage.setItem('fta-iptv:watch-history', '{invalid');
+  assert.deepEqual(getWatchHistory(storage), []);
+  setLastWatched(storage, 'previous');
+  for (let id = 1; id <= 14; id++) rememberWatchedChannel(storage, String(id));
+  rememberWatchedChannel(storage, '5');
+  assert.deepEqual(getWatchHistory(storage), ['5', '14', '13', '12', '11', '10', '9', '8', '7', '6', '4', '3']);
+  assert.equal(getLastWatched(storage), 'previous');
+});
 
 test('favorite sort and manual order persist across reopening without losing membership', () => {
   const storage = createFakeStorage();

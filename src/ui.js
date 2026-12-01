@@ -1,7 +1,7 @@
-import { QUALITY_OPTIONS } from './quality.js?v=20261201c';
-import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261201c';
-import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261201c';
-import { getMediaSection } from './catalog.js?v=20261201c';
+import { QUALITY_OPTIONS } from './quality.js?v=20261201d';
+import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261201d';
+import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261201d';
+import { getMediaSection } from './catalog.js?v=20261201d';
 
 export const CONTENT_CATEGORIES = Object.freeze([
   'News',
@@ -1200,6 +1200,7 @@ export function renderApp({
     refreshFavorites,
     setNowPlaying,
     setMenuOpen,
+    openSearch: () => setSearchOpen(true, { focus: true }),
     focusChannel,
     scrollToChannel,
     moveChannelFocus,

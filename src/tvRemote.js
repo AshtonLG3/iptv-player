@@ -169,6 +169,8 @@ export function createBackExitPolicy({ now = () => Date.now(), rapidMs = 1500 } 
 // Back opens the menu layers and closes the root to playback.
 export function getTvBackPanel(currentPanel) {
   if (currentPanel === 'settings') return 'none';
+  if (currentPanel === 'playback') return 'none';
+  if (currentPanel === 'guide') return 'playback';
   if (currentPanel === 'favorite') return 'none';
   if (currentPanel === 'countries') return 'settings';
   if (currentPanel === 'preferences') return 'settings';
