@@ -1,10 +1,10 @@
 ﻿{
     "schemaVersion":  1,
     "packageName":  "com.mangezi.ftaiptv",
-    "versionCode":  86,
-    "versionName":  "1.6.58",
-    "apkUrl":  "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.58.apk",
-    "sha256":  "21EB17AC87F0D4032D4B261DAE845802D0EE35AD458B26E29E944720D73E273E",
+    "versionCode":  87,
+    "versionName":  "1.6.59",
+    "apkUrl":  "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.59.apk",
+    "sha256":  "FB4B1D7D4D8CB20CD66723CA4871D090FD43DC6FCA59CB2B82C146AA84EF4F89",
     "releaseNotes":  "",
-    "publishedAt":  "2026-12-01T16:19:36.6011185Z"
+    "publishedAt":  "2026-12-01T16:41:35.1301433Z"
 }

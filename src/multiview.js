@@ -1,5 +1,5 @@
-import { describePlaybackError, getMediaSection, getPlaybackSources } from './catalog.js?v=20261201m';
-import { createPlayer } from './player.js?v=20261201m';
+import { describePlaybackError, getMediaSection, getPlaybackSources } from './catalog.js?v=20261201n';
+import { createPlayer } from './player.js?v=20261201n';
 
 const MAX_TILES = 4;
 
