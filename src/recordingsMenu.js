@@ -37,7 +37,17 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   };
   let interval;
   let lastList = null;
-  let submitting = false;
+  let pendingRequest = null;
+  let confirmation = null;
+  let touchEdit = null;
+
+  function formKey() {
+    return JSON.stringify([channel.value, when.value, start.value, duration.value]);
+  }
+
+  function confirmed() {
+    return confirmation?.key === formKey();
+  }
 
   function updateChannels(preferred = channel.value) {
     const terms = search.value.toLowerCase().trim();
@@ -55,8 +65,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     start.required = scheduled;
     const canSchedule = bridge.canScheduleRecordings();
     permission.hidden = !scheduled || canSchedule;
-    submit.disabled = submitting || !permission.hidden || !channel.value;
-    submit.textContent = scheduled ? 'Schedule recording' : 'Start recording';
+    submit.disabled = Boolean(pendingRequest) || confirmed() || !permission.hidden || !channel.value;
+    submit.textContent = pendingRequest ? 'Saving request…' : confirmed() ? 'Recording scheduled'
+      : scheduled ? 'Schedule recording' : 'Start recording';
     return canSchedule;
   }
 
@@ -101,6 +112,11 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
         button.textContent = action[0];
         button.setAttribute('aria-label', `${action[0]} · ${job.title}`);
         button.addEventListener('click', () => {
+          if (job.state === 'scheduled' && job.start === confirmation?.timestamp
+              && job.title === confirmation.title) {
+            confirmation = null;
+            feedback.textContent = '';
+          }
           action[1]();
           if (job.state !== 'saved') window.setTimeout(() => { if (dialog.open) refresh(); }, 200);
         });
@@ -114,19 +130,46 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
 
   closeButton.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => clearInterval(interval));
-  search.addEventListener('input', () => { updateChannels(''); updateForm(); });
-  channel.addEventListener('change', updateForm);
-  when.addEventListener('change', updateForm);
+  dialog.addEventListener('pointerdown', (event) => {
+    const field = event.target;
+    if (event.pointerType !== 'touch' || !field.matches('input[type="search"], input[type="number"]')
+        || field === document.activeElement) return;
+    touchEdit = { field, id: event.pointerId, x: event.clientX, y: event.clientY };
+    // Defer text focus until release so a swipe can scroll the dialog without opening the keyboard.
+    event.preventDefault();
+  });
+  dialog.addEventListener('pointercancel', () => { touchEdit = null; });
+  dialog.addEventListener('pointerup', (event) => {
+    const edit = touchEdit;
+    touchEdit = null;
+    if (edit?.id === event.pointerId && event.target === edit.field
+        && Math.hypot(event.clientX - edit.x, event.clientY - edit.y) < 8) {
+      edit.field.focus({ preventScroll: true });
+    }
+  });
+  search.addEventListener('input', () => updateChannels(''));
+  function onEdit() {
+    if (!pendingRequest) feedback.textContent = confirmed() ? confirmation.text : '';
+    updateForm();
+  }
+  form.addEventListener('input', onEdit);
+  form.addEventListener('change', onEdit);
   permission.addEventListener('click', () => bridge.requestRecordingAlarms());
   window.addEventListener('rugare-recording-result', ({ detail }) => {
-    feedback.textContent = detail || (submitting
-      ? (when.value === 'later' ? 'Recording scheduled.' : 'Recording request started.') : '');
-    submitting = false;
+    const request = pendingRequest;
+    pendingRequest = null;
+    if (!detail && request?.timestamp) {
+      const text = `${request.title} is scheduled for ${new Date(request.timestamp).toLocaleString()} (${request.minutes} min).`;
+      confirmation = { ...request, text };
+      feedback.textContent = text;
+    } else {
+      feedback.textContent = detail || (request ? 'Recording request started.' : '');
+    }
     if (dialog.open) refresh();
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (submitting) return;
+    if (pendingRequest || confirmed()) return;
     const entry = getChannels().find((item) => item.url === channel.value);
     if (!entry) return;
     const timestamp = when.value === 'later' ? new Date(start.value).getTime() : 0;
@@ -135,10 +178,11 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
       start.focus();
       return;
     }
-    submitting = true;
+    const minutes = Number(duration.value);
+    pendingRequest = { key: formKey(), title: entry.name, timestamp, minutes };
     feedback.textContent = '';
     updateForm();
-    bridge.createRecording(entry.name, JSON.stringify(sourcesFor(entry)), timestamp, Number(duration.value));
+    bridge.createRecording(entry.name, JSON.stringify(sourcesFor(entry)), timestamp, minutes);
   });
 
   return {
@@ -146,9 +190,8 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     open() {
       if (dialog.open) return;
       search.value = '';
-      feedback.textContent = '';
-      submitting = false;
       updateChannels(getCurrentChannel()?.url || '');
+      feedback.textContent = confirmed() ? confirmation.text : '';
       dialog.showModal();
       refresh();
       closeButton.focus();
