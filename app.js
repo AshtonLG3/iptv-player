@@ -1,39 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201m';
-import { createMultiview } from './src/multiview.js?v=20261201m';
-import { createRecording } from './src/recording.js?v=20261201m';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201m';
-import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201m';
-import { normalizeQuality } from './src/quality.js?v=20261201m';
-import * as playlistModule from './src/playlist.js?v=20261201m';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201m';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201n';
+import { createMultiview } from './src/multiview.js?v=20261201n';
+import { createRecording } from './src/recording.js?v=20261201n';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201n';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201n';
+import { normalizeQuality } from './src/quality.js?v=20261201n';
+import * as playlistModule from './src/playlist.js?v=20261201n';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201n';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201m';
+} from './src/constants.js?v=20261201n';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201m';
+} from './src/playlistAccess.js?v=20261201n';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201m';
-import { createPlayer } from './src/player.js?v=20261201m';
-import { createEpgController } from './src/epg.js?v=20261201m';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201m';
+} from './src/ui.js?v=20261201n';
+import { createPlayer } from './src/player.js?v=20261201n';
+import { createEpgController } from './src/epg.js?v=20261201n';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201n';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201m';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201m';
+} from './src/channelRoute.js?v=20261201n';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201n';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -46,7 +46,7 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201m';
+} from './src/tvRemote.js?v=20261201n';
 import {
   getTheme,
   createFavoritesApi,
@@ -55,7 +55,7 @@ import {
   setLastWatched,
   getWatchHistory,
   rememberWatchedChannel,
-} from './src/storage.js?v=20261201m';
+} from './src/storage.js?v=20261201n';
 
 const {
   clearPrivatePlaylist,
@@ -157,24 +157,19 @@ async function main() {
     },
   });
   function updateRecordButton() {
-    if (recordingsMenu) {
-      recordButton.hidden = false;
-      recordButton.disabled = false;
-      recordButton.textContent = 'Recordings';
-      return;
-    }
     const state = recording.state;
     const canStart = currentChannel && getMediaSection(currentChannel) === 'live'
       && currentChannelHasPlayed && statusEl.hidden && player.isPlaying();
-    recordButton.hidden = usesNativeChannelPlayer || !recording.supported || (!canStart && state === 'idle');
+    recordButton.hidden = Boolean(recordingsMenu) || usesNativeChannelPlayer
+      || !recording.supported || (!canStart && state === 'idle');
     recordButton.disabled = recordButton.hidden;
     recordButton.setAttribute('aria-disabled', String(['starting', 'saving'].includes(state)));
     recordButton.textContent = { starting: 'Starting…', recording: 'Stop recording', saving: 'Saving…' }[state] || 'Record';
   }
   recordButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (recordingsMenu) openRecordings();
-    else if (recording.state === 'recording') recording.stop();
+    if (recordButton.hidden) return;
+    if (recording.state === 'recording') recording.stop();
     else if (recording.state === 'idle' && currentChannel && player.isPlaying()) recording.start(currentChannel.name);
   });
   if (recordingsMenu) updateRecordButton();
