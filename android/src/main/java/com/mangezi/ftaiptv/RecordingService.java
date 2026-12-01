@@ -68,7 +68,7 @@ public final class RecordingService extends Service {
             List<String> sources = new ArrayList<>();
             JSONArray urls = job.optJSONArray("sources");
             for (int i = 0; urls != null && i < urls.length(); i++) sources.add(urls.optString(i));
-            recorder.start(sources, job.optString("title"), remaining);
+            recorder.start(sources, job.optString("title"), remaining, job.optBoolean("instant"));
         } catch (RuntimeException failure) {
             RecordingAlarm.update(this, job, "failed", "Android could not run the background recording.", null);
             stopSelf();

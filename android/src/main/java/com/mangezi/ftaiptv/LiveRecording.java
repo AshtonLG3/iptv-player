@@ -59,12 +59,12 @@ final class LiveRecording {
         this.listener = listener;
     }
 
-    void start(List<String> sources, String title, long durationMs) {
+    void start(List<String> sources, String title, long durationMs, boolean instant) {
         if (worker != null) return;
         stopping = false;
         listener.state("starting", "Opening recording stream…", null);
         long deadline = SystemClock.elapsedRealtime() + durationMs;
-        worker = new Thread(() -> capture(sources, title, deadline), "rugare-recording");
+        worker = new Thread(() -> capture(sources, title, deadline, instant), "rugare-recording");
         worker.start();
     }
 
@@ -74,7 +74,7 @@ final class LiveRecording {
         listener.state("saving", "Saving recording…", null);
     }
 
-    private void capture(List<String> sources, String title, long deadline) {
+    private void capture(List<String> sources, String title, long deadline, boolean instant) {
         String label = title == null ? "" : title.replaceAll("[^\\p{L}\\p{N} _.-]", "").trim();
         if (label.length() > 60) label = label.substring(0, 60);
         String name = "Rugare TV - " + (label.isEmpty() ? "Live TV" : label) + " - "
@@ -99,15 +99,17 @@ final class LiveRecording {
             values.put(MediaStore.Downloads.IS_PENDING, 1);
             output = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
             if (output == null) throw new RecordingException("Could not create the recording file.");
-            long next = initial.mediaSequence + initial.segments.size();
+            long next = initial.mediaSequence + initial.segments.size() - (instant ? 1 : 0);
             long started = SystemClock.elapsedRealtime();
             long lastData = started;
             Integer discontinuity = null;
             try (OutputStream file = resolver.openOutputStream(output)) {
                 if (file == null) throw new RecordingException("Could not open the recording file.");
                 try {
+                    boolean first = true;
                     capture: while (!stopping && SystemClock.elapsedRealtime() < deadline) {
-                        HlsPlaylist refreshed = loadPlaylist(parser, initial.baseUri);
+                        HlsPlaylist refreshed = first ? initial : loadPlaylist(parser, initial.baseUri);
+                        first = false;
                         if (!(refreshed instanceof HlsMediaPlaylist))
                             throw new RecordingException("The live playlist changed.");
                         HlsMediaPlaylist playlist = (HlsMediaPlaylist) refreshed;
@@ -159,9 +161,12 @@ final class LiveRecording {
                         visible.put(MediaStore.Downloads.IS_PENDING, 0);
                         saved = resolver.update(output, visible, null, null) > 0;
                     }
-                    if (!saved) resolver.delete(output, null, null);
                 } catch (RuntimeException error) {
                     reason = "Could not publish the recording.";
+                }
+                if (!saved) {
+                    try { resolver.delete(output, null, null); }
+                    catch (RuntimeException error) { reason = "Could not remove the incomplete recording."; }
                 }
             }
             String message = saved ? "Saved to Downloads/Rugare TV: " + name

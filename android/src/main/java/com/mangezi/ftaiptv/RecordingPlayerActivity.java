@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -23,6 +24,7 @@ import androidx.annotation.OptIn;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -75,12 +77,14 @@ public final class RecordingPlayerActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.BLACK);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (target, insets) -> {
-            androidx.core.graphics.Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout());
-            target.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            return insets;
-        });
+        if (!television) {
+            ViewCompat.setOnApplyWindowInsetsListener(root, (target, insets) -> {
+                androidx.core.graphics.Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout());
+                target.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return insets;
+            });
+        }
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         int padding = (int) (8 * getResources().getDisplayMetrics().density);
@@ -97,14 +101,28 @@ public final class RecordingPlayerActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTextSize(18);
         header.addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        root.addView(header);
         view = (PlayerView) getLayoutInflater().inflate(R.layout.recording_player, root, false);
         view.setKeepScreenOn(true);
         view.setFocusable(true);
         view.setErrorMessageProvider(error -> android.util.Pair.create(0, "This recording could not be played."));
-        if (television) outlineFocusedControls();
-        root.addView(view, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        setContentView(root);
+        if (television) {
+            FrameLayout fullscreen = new FrameLayout(this);
+            fullscreen.setBackgroundColor(Color.BLACK);
+            fullscreen.addView(view, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+            header.setBackgroundColor(0x88000000);
+            header.setVisibility(View.GONE);
+            fullscreen.addView(header, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP));
+            view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) header::setVisibility);
+            outlineFocusedControls();
+            setContentView(fullscreen);
+            WindowInsetsControllerCompat insets = WindowCompat.getInsetsController(getWindow(), fullscreen);
+            insets.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            insets.hide(WindowInsetsCompat.Type.systemBars());
+        } else {
+            root.addView(header);
+            root.addView(view, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+            setContentView(root);
+        }
         view.requestFocus();
     }
 

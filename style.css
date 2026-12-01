@@ -1845,6 +1845,31 @@ html.tv-mode .fullscreen-toggle {
   display: flex;
 }
 
+#instant-record-button:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+#instant-record-button::before {
+  content: "";
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--panel);
+  background: currentColor;
+}
+#instant-record-button[data-recording="true"]::before { border-radius: 2px; }
+#instant-record-button:disabled { opacity: 0.5; }
+html.android-app:not(.tv-mode) .player-frame { touch-action: manipulation; }
+.recording-quick-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }
+
 .settings-toggle {
   align-items: center;
   background: transparent;

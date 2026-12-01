@@ -14,7 +14,7 @@
     }
   </script>
   <link rel="icon" href="https://mangezi.xyz/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="style.css?v=20261201o" />
+  <link rel="stylesheet" href="style.css?v=20261201p" />
   <script src="assets/vendor/hls.min.js"></script>
 </head>
 <body>
@@ -79,6 +79,7 @@
           <span id="now-playing-category" class="now-playing-category">Live TV</span>
         </span>
         <span class="now-playing-actions">
+          <button id="instant-record-button" type="button" aria-label="Record now" title="Record now" hidden></button>
           <button id="settings-toggle" class="settings-toggle" type="button" aria-label="Open settings" title="Settings">
             <span class="hamburger-icon" aria-hidden="true"></span>
           </button>
@@ -102,6 +103,6 @@
       retryButton.onclick = () => window.location.reload();
     }, 12000);
   </script>
-  <script type="module" src="app.js?v=20261201o"></script>
+  <script type="module" src="app.js?v=20261201p"></script>
 </body>
 </html>
