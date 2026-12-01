@@ -50,6 +50,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   let touchEdit = null;
   let mode = 'combined';
   let lastControl = closeButton;
+  let libraryActionPending = false;
 
   function formKey() {
     return JSON.stringify([channel.value, when.value, start.value, duration.value]);
@@ -144,6 +145,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
             feedback.textContent = '';
           }
           libraryFeedback.textContent = '';
+          if (job.state === 'saved') libraryActionPending = true;
           run();
           if (job.state !== 'saved') window.setTimeout(() => { if (dialog.open) refresh(); }, 200);
         });
@@ -191,9 +193,11 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   form.addEventListener('change', onEdit);
   permission.addEventListener('click', () => bridge.requestRecordingAlarms());
   window.addEventListener('rugare-recording-library-focus', () => {
+    libraryActionPending = false;
     if (dialog.open) (lastControl.isConnected ? lastControl : closeButton).focus();
   });
   window.addEventListener('rugare-recording-library-result', ({ detail }) => {
+    libraryActionPending = false;
     if (!dialog.open) return;
     libraryFeedback.textContent = detail;
     refresh();
@@ -230,10 +234,13 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
 
   return {
     isOpen: () => dialog.open,
+    isLibraryOpen: () => dialog.open && mode === 'library',
+    canAutoClose: () => !libraryActionPending,
     open(nextMode = 'combined') {
       if (dialog.open) return;
       mode = nextMode;
       dialog.dataset.mode = mode;
+      libraryActionPending = false;
       form.hidden = mode === 'library';
       dialog.querySelector('#recordings-title').textContent = mode === 'record' ? 'Record' : 'Recordings';
       activityTitle.hidden = mode === 'library';

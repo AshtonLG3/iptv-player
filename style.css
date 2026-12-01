@@ -1441,18 +1441,13 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   text-shadow: 0 1px 4px #000;
 }
 .tv-playback-actions {
-  margin-inline: -1.5rem;
-  padding: 0.5rem 1.5rem 1.25rem;
-  background: var(--panel);
-  color: var(--text);
-  text-shadow: none;
+  padding-bottom: 1.1rem;
 }
 .tv-playback-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 1rem; }
 .tv-playback-summary strong { font-size: 1.3rem; }
 .tv-playback-summary span { color: #e1e6eb; }
 .tv-playback-section { min-width: 0; }
-.tv-playback-section h2 { font-size: 0.9rem; margin: 0 0 0.15rem; color: var(--muted); }
-.tv-playback-section:not(.tv-playback-actions) h2, .tv-history-row > span { color: #e1e6eb; }
+.tv-history-row > span { color: #e1e6eb; }
 .tv-playback-row {
   display: flex;
   gap: 0.45rem;
@@ -1477,6 +1472,16 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   text-overflow: ellipsis;
 }
 .tv-playback-row button[aria-current="true"] { border-color: var(--accent); }
+.tv-action-row button {
+  display: grid;
+  place-items: center;
+  width: 2.55rem;
+  padding: 0.35rem;
+  border-color: rgb(255 255 255 / 28%);
+  background: rgb(12 16 22 / 48%);
+  color: #f6f7fa;
+}
+.tv-action-row svg { width: 1.35rem; height: 1.35rem; }
 .tv-playback-row button:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1519,6 +1524,12 @@ html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
   color: var(--text);
 }
 .recordings-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.recordings-dialog:not([data-mode="record"]) {
+  background: var(--panel-transparent);
+  background: color-mix(in srgb, var(--panel) 62%, transparent);
+  backdrop-filter: blur(5px);
+}
+.recordings-dialog:not([data-mode="record"])::backdrop { background: rgb(0 0 0 / 18%); }
 .recordings-dialog[data-mode="library"] { width: min(28rem, calc(100vw - 2rem)); }
 .recordings-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .recordings-dialog h2, .recordings-dialog h3 { margin: 0.25rem 0 0.65rem; }
@@ -1554,6 +1565,8 @@ html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.65rem;
+  background: transparent;
+  border: 1px solid var(--line);
 }
 .recording-info { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
 .recording-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
