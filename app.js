@@ -1,39 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201d';
-import { createMultiview } from './src/multiview.js?v=20261201d';
-import { createRecording } from './src/recording.js?v=20261201d';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201d';
-import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201d';
-import { normalizeQuality } from './src/quality.js?v=20261201d';
-import * as playlistModule from './src/playlist.js?v=20261201d';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201d';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201e';
+import { createMultiview } from './src/multiview.js?v=20261201e';
+import { createRecording } from './src/recording.js?v=20261201e';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201e';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201e';
+import { normalizeQuality } from './src/quality.js?v=20261201e';
+import * as playlistModule from './src/playlist.js?v=20261201e';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201e';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201d';
+} from './src/constants.js?v=20261201e';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201d';
+} from './src/playlistAccess.js?v=20261201e';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201d';
-import { createPlayer } from './src/player.js?v=20261201d';
-import { createEpgController } from './src/epg.js?v=20261201d';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201d';
+} from './src/ui.js?v=20261201e';
+import { createPlayer } from './src/player.js?v=20261201e';
+import { createEpgController } from './src/epg.js?v=20261201e';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201e';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201d';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201d';
+} from './src/channelRoute.js?v=20261201e';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201e';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -46,7 +46,7 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201d';
+} from './src/tvRemote.js?v=20261201e';
 import {
   getTheme,
   createFavoritesApi,
@@ -55,7 +55,7 @@ import {
   setLastWatched,
   getWatchHistory,
   rememberWatchedChannel,
-} from './src/storage.js?v=20261201d';
+} from './src/storage.js?v=20261201e';
 
 const {
   clearPrivatePlaylist,
@@ -963,9 +963,9 @@ async function main() {
       if (['Escape', 'BrowserBack'].includes(key)) {
         event.preventDefault();
         recordingsMenu.close();
-      } else if (isTvMode && ['ArrowUp', 'ArrowDown'].includes(key)) {
+      } else if (isTvMode && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)
+          && recordingsMenu.moveFocus(key)) {
         event.preventDefault();
-        recordingsMenu.moveFocus(key === 'ArrowUp' ? -1 : 1);
       }
       return;
     }

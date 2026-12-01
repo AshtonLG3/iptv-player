@@ -1525,10 +1525,10 @@ html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
 .recordings-dialog button[type="submit"] { background: var(--chip-selected-bg); color: var(--chip-selected-text); }
 .recordings-dialog :is(button, input, select):focus { outline: 3px solid var(--text); outline-offset: 2px; }
 .recordings-dialog :disabled { opacity: 0.55; cursor: default; }
-.recordings-dialog [data-feedback]:empty { display: none; }
+.recordings-dialog :is([data-feedback], [data-library-feedback]):empty { display: none; }
 .recordings-dialog ul { display: grid; gap: 0.45rem; list-style: none; margin: 0; padding: 0; }
 .recordings-dialog li { display: grid; gap: 0.35rem; background: var(--panel-strong); padding: 0.6rem; border-radius: 0.4rem; }
-.recordings-dialog li button { justify-self: start; }
+.recording-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .recording-location { margin-bottom: 0; }
 
 .player-website-link,

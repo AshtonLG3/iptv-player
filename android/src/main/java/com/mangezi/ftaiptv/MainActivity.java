@@ -1083,22 +1083,37 @@ public final class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void openRecording(String id) {
+        @JavascriptInterface public void openRecording(String id, String title) {
             runOnUiThread(() -> {
                 if (!isBundledPlayer()) return;
                 Uri file = RecordingAlarm.savedRecording(MainActivity.this, id);
                 if (file == null) {
-                    recordingResult("This recording could not be found in Downloads / Rugare TV.");
+                    recordingLibraryResult("This recording could not be found.");
                     return;
                 }
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(file, "video/*")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-                } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    recordingResult("Open the clip from Downloads / Rugare TV in your video player.");
-                }
+                startActivity(new Intent(MainActivity.this, RecordingPlayerActivity.class)
+                        .setData(file).putExtra(Intent.EXTRA_TITLE, title));
             });
+        }
+
+        @JavascriptInterface public void confirmDeleteRecording(String id, String title) {
+            runOnUiThread(() -> {
+                if (!isBundledPlayer() || isFinishing()) return;
+                android.app.AlertDialog prompt = new android.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Delete recording?")
+                        .setMessage("Permanently delete " + title + "?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete", (dialog, which) ->
+                                recordingLibraryResult(RecordingAlarm.deleteSavedRecording(MainActivity.this, id)
+                                        ? "Recording deleted." : "Could not delete this recording."))
+                        .show();
+                prompt.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
+            });
+        }
+
+        private void recordingLibraryResult(String message) {
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rugare-recording-library-result',{detail:"
+                    + JSONObject.quote(message) + "}));", null);
         }
 
         private void recordingResult(String message) {
