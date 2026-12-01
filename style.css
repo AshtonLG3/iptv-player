@@ -1425,8 +1425,66 @@ html.tv-mode #record-button:focus {
 }
 
 #record-status { text-align: center; }
-html.tv-mode:not([data-tv-panel="playback"]) #record-button,
+html.tv-mode #record-button,
 html.multiview-playing .player-recording { display: none; }
+
+.tv-playback-bar { display: none; }
+html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 19;
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.5rem 1.25rem;
+  border-top: 2px solid var(--accent);
+  background: var(--panel);
+  color: var(--text);
+}
+.tv-playback-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 1rem; }
+.tv-playback-summary strong { font-size: 1.3rem; }
+.tv-playback-summary span { color: var(--muted); }
+.tv-playback-section { min-width: 0; }
+.tv-playback-section h2 { font-size: 0.9rem; margin: 0 0 0.15rem; color: var(--muted); }
+.tv-playback-row {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+}
+.tv-playback-row button {
+  flex: 0 0 auto;
+  min-height: 2.5rem;
+  max-width: min(16rem, 55vw);
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--panel-strong);
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-playback-row button[aria-current="true"] { border-color: var(--accent); }
+.tv-playback-row button:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  color: var(--chip-selected-text);
+  background: var(--chip-selected-bg);
+}
+.tv-playback-row button:disabled { opacity: .55; }
+.tv-history-row > span { color: var(--muted); padding-block: 0.5rem; }
+html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
+  display: block;
+  position: fixed;
+  inset: auto 1.5rem 1.5rem;
+  z-index: 19;
+  background: var(--panel);
+  color: var(--text);
+  text-shadow: none;
+}
 
 .recordings-dialog {
   box-sizing: border-box;

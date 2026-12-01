@@ -10,6 +10,9 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
@@ -20,6 +23,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.AspectRatioFrameLayout;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -204,6 +208,57 @@ final class EmbeddedChannelPlayer {
 
     void setAudible(boolean audible) {
         if (player != null) player.setVolume(audible ? 1f : 0f);
+    }
+
+    void setPictureMode(String mode) {
+        if ("zoom".equals(mode)) view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+        else if ("stretch".equals(mode)) view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
+        else view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+    }
+
+    String toggleCaptions() {
+        if (player != null) {
+            TrackSelectionParameters parameters = player.getTrackSelectionParameters();
+            if (!parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
+                player.setTrackSelectionParameters(parameters.buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+                return "Captions off";
+            }
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_TEXT) continue;
+                for (int i = 0; i < group.length; i++) {
+                    if (!group.isTrackSupported(i)) continue;
+                    player.setTrackSelectionParameters(parameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), i)).build());
+                    return "Captions on";
+                }
+            }
+        }
+        return "This feed has no selectable captions.";
+    }
+
+    String cycleAudio() {
+        if (player == null) return "Start playback to choose audio.";
+        ArrayList<TrackSelectionOverride> choices = new ArrayList<>();
+        int selected = -1;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) continue;
+                if (group.isTrackSelected(i)) selected = choices.size();
+                choices.add(new TrackSelectionOverride(group.getMediaTrackGroup(), i));
+            }
+        }
+        if (choices.size() < 2) return "This feed has one audio track.";
+        int next = (selected + 1) % choices.size();
+        TrackSelectionOverride choice = choices.get(next);
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setOverrideForType(choice).build());
+        String label = choice.mediaTrackGroup.getFormat(choice.trackIndices.get(0)).label;
+        if (label == null) label = choice.mediaTrackGroup.getFormat(choice.trackIndices.get(0)).language;
+        return label == null || label.isEmpty() ? "Audio track " + (next + 1) : label;
     }
 
     boolean isPlaying() { return player != null && player.isPlaying(); }

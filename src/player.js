@@ -1,4 +1,4 @@
-import { normalizeQuality, selectQualityLevel } from './quality.js?v=20261201c';
+import { normalizeQuality, selectQualityLevel } from './quality.js?v=20261201d';
 export function createPlayer(videoEl, {
   HlsCtor = (typeof window !== 'undefined' ? window.Hls : undefined),
   androidBridge = globalThis.AndroidDevice,
@@ -16,6 +16,7 @@ export function createPlayer(videoEl, {
   let quality = 'auto';
   let nativeRequest = null;
   let nativePlaying = false;
+  let captionsEnabled = false;
 
   function receiveNativeState(event) {
     const state = event.detail;
@@ -93,7 +94,9 @@ export function createPlayer(videoEl, {
     const tracks = videoEl.textTracks;
     if (!tracks) return;
     for (let i = 0; i < tracks.length; i += 1) tracks[i].mode = 'disabled';
-    if (!tracks.onaddtrack) tracks.onaddtrack = (event) => { event.track.mode = 'disabled'; };
+    if (!tracks.onaddtrack) tracks.onaddtrack = (event) => {
+      if (!captionsEnabled) event.track.mode = 'disabled';
+    };
   }
 
   function cleanupPlayback() {
@@ -113,6 +116,7 @@ export function createPlayer(videoEl, {
   function play(sources, options = {}) {
     quality = normalizeQuality(options.quality);
     suspended = false;
+    captionsEnabled = false;
     videoEl.muted = Boolean(options.muted);
     videoEl.volume = 1;
     playSession += 1;
@@ -297,5 +301,35 @@ export function createPlayer(videoEl, {
     return nativeRequest ? nativePlaying : !videoEl.paused && !videoEl.ended;
   }
 
-  return { play, onError, stop, destroy, suspend, resume, pause, isPlaying };
+  function toggleCaptions() {
+    if (nativeRequest) {
+      androidBridge.toggleChannelCaptions?.();
+      return '';
+    }
+    const track = Array.from(videoEl.textTracks || [])
+      .find((item) => ['captions', 'subtitles'].includes(item.kind));
+    if (hls?.subtitleTracks?.length) {
+      captionsEnabled = !captionsEnabled;
+      hls.subtitleDisplay = captionsEnabled;
+      hls.subtitleTrack = captionsEnabled ? 0 : -1;
+    } else if (track) {
+      captionsEnabled = !captionsEnabled;
+      track.mode = captionsEnabled ? 'showing' : 'disabled';
+    } else return 'This feed has no selectable captions.';
+    return captionsEnabled ? 'Captions on' : 'Captions off';
+  }
+
+  function cycleAudio() {
+    if (nativeRequest) {
+      androidBridge.cycleChannelAudio?.();
+      return '';
+    }
+    const tracks = hls?.audioTracks || [];
+    if (tracks.length < 2) return 'This feed has one audio track.';
+    const next = (hls.audioTrack + 1) % tracks.length;
+    hls.audioTrack = next;
+    return tracks[next].name || tracks[next].lang || `Audio track ${next + 1}`;
+  }
+
+  return { play, onError, stop, destroy, suspend, resume, pause, isPlaying, toggleCaptions, cycleAudio };
 }

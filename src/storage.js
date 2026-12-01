@@ -67,6 +67,26 @@ export function setLastWatched(storage, channelUrl) {
   storage.setItem(LAST_WATCHED_KEY, channelUrl);
 }
 
+const WATCH_HISTORY_KEY = 'fta-iptv:watch-history';
+const WATCH_HISTORY_LIMIT = 12;
+
+export function getWatchHistory(storage) {
+  try {
+    const list = JSON.parse(storage.getItem(WATCH_HISTORY_KEY) || '[]');
+    return Array.isArray(list)
+      ? [...new Set(list.filter((url) => typeof url === 'string' && url))].slice(0, WATCH_HISTORY_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberWatchedChannel(storage, url) {
+  const history = getWatchHistory(storage);
+  if (!url || history[0] === url) return;
+  const updated = [url, ...history.filter((previous) => previous !== url)].slice(0, WATCH_HISTORY_LIMIT);
+  storage.setItem(WATCH_HISTORY_KEY, JSON.stringify(updated));
+}
+
 export function getTheme(storage) {
   return storage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
 }

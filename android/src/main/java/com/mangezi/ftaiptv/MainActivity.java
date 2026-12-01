@@ -1054,8 +1054,8 @@ public final class MainActivity extends Activity {
             return RecordingAlarm.canSchedule(MainActivity.this);
         }
 
-        @JavascriptInterface public String listRecordings() {
-            return RecordingAlarm.list(MainActivity.this);
+        @JavascriptInterface public String listRecordings(boolean includeSavedFiles) {
+            return RecordingAlarm.list(MainActivity.this, includeSavedFiles);
         }
 
         @JavascriptInterface public void createRecording(String title, String sources, long start, int minutes) {
@@ -1086,11 +1086,14 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void openRecording(String id) {
             runOnUiThread(() -> {
                 if (!isBundledPlayer()) return;
-                JSONObject job = RecordingAlarm.job(MainActivity.this, id);
-                if (job == null || !"saved".equals(job.optString("state"))) return;
+                Uri file = RecordingAlarm.savedRecording(MainActivity.this, id);
+                if (file == null) {
+                    recordingResult("This recording could not be found in Downloads / Rugare TV.");
+                    return;
+                }
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(Uri.parse(job.optString("file")), "video/*")
+                            .setDataAndType(file, "video/*")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                 } catch (ActivityNotFoundException | SecurityException unavailable) {
                     recordingResult("Open the clip from Downloads / Rugare TV in your video player.");
@@ -1124,6 +1127,23 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void setChannelAudible(boolean audible) {
             runOnUiThread(() -> { if (isResumedForMultiview()) channelPlayer.setAudible(audible); });
+        }
+
+        @JavascriptInterface public void setChannelPictureMode(String mode) {
+            runOnUiThread(() -> { if (isBundledPlayer()) channelPlayer.setPictureMode(mode); });
+        }
+
+        @JavascriptInterface public void toggleChannelCaptions() {
+            runOnUiThread(() -> { if (isBundledPlayer()) playbackFeedback(channelPlayer.toggleCaptions()); });
+        }
+
+        @JavascriptInterface public void cycleChannelAudio() {
+            runOnUiThread(() -> { if (isBundledPlayer()) playbackFeedback(channelPlayer.cycleAudio()); });
+        }
+
+        private void playbackFeedback(String message) {
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rugare-playback-feedback',{detail:"
+                    + JSONObject.quote(message) + "}));", null);
         }
 
         @JavascriptInterface public void stopMultiviewTile(int tile) {
@@ -1191,6 +1211,7 @@ public final class MainActivity extends Activity {
                     || "countries".equals(nextPanel)
                     || "favorite".equals(nextPanel)
                     || "playback".equals(nextPanel)
+                    || "guide".equals(nextPanel)
                     || "services".equals(nextPanel))) {
                 nextPanel = "none";
             }

@@ -1,38 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201c';
-import { createMultiview } from './src/multiview.js?v=20261201c';
-import { createRecording } from './src/recording.js?v=20261201c';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201c';
-import { normalizeQuality } from './src/quality.js?v=20261201c';
-import * as playlistModule from './src/playlist.js?v=20261201c';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201c';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261201d';
+import { createMultiview } from './src/multiview.js?v=20261201d';
+import { createRecording } from './src/recording.js?v=20261201d';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201d';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201d';
+import { normalizeQuality } from './src/quality.js?v=20261201d';
+import * as playlistModule from './src/playlist.js?v=20261201d';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201d';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201c';
+} from './src/constants.js?v=20261201d';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201c';
+} from './src/playlistAccess.js?v=20261201d';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201c';
-import { createPlayer } from './src/player.js?v=20261201c';
-import { createEpgController } from './src/epg.js?v=20261201c';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201c';
+} from './src/ui.js?v=20261201d';
+import { createPlayer } from './src/player.js?v=20261201d';
+import { createEpgController } from './src/epg.js?v=20261201d';
+import { createFullscreenController } from './src/fullscreen.js?v=20261201d';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201c';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201c';
+} from './src/channelRoute.js?v=20261201d';
+import { updateMediaSession } from './src/mediaSession.js?v=20261201d';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -45,14 +46,16 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201c';
+} from './src/tvRemote.js?v=20261201d';
 import {
   getTheme,
   createFavoritesApi,
   setTheme,
   getLastWatched,
   setLastWatched,
-} from './src/storage.js?v=20261201c';
+  getWatchHistory,
+  rememberWatchedChannel,
+} from './src/storage.js?v=20261201d';
 
 const {
   clearPrivatePlaylist,
@@ -94,6 +97,7 @@ async function main() {
   const playerHudFallback = document.getElementById('player-hud-fallback');
   const playerHudTitle = document.getElementById('player-hud-title');
   const playerHudMeta = document.getElementById('player-hud-meta');
+  const programmeGuide = document.getElementById('programme-guide');
   const landscapeDrawerQuery = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
   const mobileFullscreenQuery = window.matchMedia('(orientation: landscape)');
   const officialServiceById = Object.fromEntries(OFFICIAL_SERVICES.map((service) => [service.id, service]));
@@ -118,6 +122,7 @@ async function main() {
   let syncingTvPanel = false;
   const androidDeviceBridge = globalThis.AndroidDevice;
   const usesNativeChannelPlayer = typeof androidDeviceBridge?.playChannel === 'function';
+  let returnToPlaybackBar = false;
   const recordingsMenu = typeof androidDeviceBridge?.createRecording === 'function'
     && androidDeviceBridge.canRecordChannels?.()
     ? createRecordingsMenu({
@@ -125,12 +130,17 @@ async function main() {
       getChannels: () => catalog.filter((channel) => getMediaSection(channel) === 'live'),
       getCurrentChannel: () => currentChannel,
       sourcesFor: (channel) => getPlaybackSources(channel, qualityApi.get()),
+      onClose: () => {
+        if (returnToPlaybackBar) setTvPanel('playback', { showHud: false });
+        returnToPlaybackBar = false;
+      },
     }) : null;
-  function openRecordings() {
+  function openRecordings(mode = isTvMode ? 'library' : 'combined') {
     backExit.reset();
+    returnToPlaybackBar = tvPanel === 'playback';
     if (isTvMode) setTvPanel('none', { showHud: false });
     else appView?.setMenuOpen(false);
-    recordingsMenu?.open();
+    recordingsMenu?.open(mode);
   }
   let recordStatusTimer;
   const recording = createRecording({
@@ -139,6 +149,7 @@ async function main() {
       clearTimeout(recordStatusTimer);
       recordStatus.textContent = message;
       updateRecordButton();
+      tvPlayback.refresh();
       if (state === 'idle') {
         recordStatusTimer = window.setTimeout(() => { recordStatus.textContent = ''; }, 10000);
       }
@@ -446,6 +457,7 @@ async function main() {
       'channel-services',
       'settings',
       'playback',
+      'guide',
       'services',
       'browse',
       'apps',
@@ -455,6 +467,7 @@ async function main() {
     ].includes(panel)
       ? panel
       : 'none';
+    if (tvPanel === 'guide' || nextPanel === 'guide') programmeGuide.open = nextPanel === 'guide';
     tvPanel = nextPanel;
     if (nextPanel === 'none') overlayComposing = null;
     document.documentElement.dataset.tvPanel = nextPanel;
@@ -469,13 +482,23 @@ async function main() {
     ].includes(nextPanel));
     appView?.setMenuOpen(nextPanel === 'settings' || nextPanel === 'preferences');
     if (nextPanel === 'favorite') updateTvFavorite();
-    if (nextPanel === 'playback' || nextPanel === 'services') setChannelNavVisible(true);
-    if (nextPanel !== 'playback' && nextPanel !== 'services') setChannelNavVisible(false);
+    setChannelNavVisible(nextPanel === 'services');
+    if (nextPanel === 'playback') {
+      clearTimeout(playerHudHideTimer);
+      playerHud.classList.remove('visible');
+      playerHud.hidden = true;
+      const byUrl = new Map(catalog.map((item) => [item.url, item]));
+      tvPlayback.show(currentChannel, getWatchHistory(window.localStorage).map((url) => byUrl.get(url)).filter(Boolean));
+    } else tvPlayback.hide();
     syncingTvPanel = false;
     notifyNativeTvPanelState();
     overlayIdle.activity();
 
     if (!focus) return;
+    if (nextPanel === 'playback') {
+      tvPlayback.focus();
+      return;
+    }
     window.requestAnimationFrame(() => {
       if (tvPanel !== nextPanel) return;
       if (nextPanel === 'channels') appView?.focusChannel();
@@ -485,7 +508,7 @@ async function main() {
       if (nextPanel === 'countries') appView?.focusCountry();
       if (nextPanel === 'favorite') tvFavoriteButton.focus();
       if (nextPanel === 'apps') appView?.focusChannelService();
-      if (nextPanel === 'playback') focusPlayerControl();
+      if (nextPanel === 'guide') programmeGuide.querySelector('summary')?.focus();
       if (nextPanel === 'services') focusFeaturedService();
       if (nextPanel === 'none') playerPanelEl.focus({ preventScroll: true });
     });
@@ -595,6 +618,8 @@ async function main() {
 
   function markCurrentChannelMediaReady() {
     if (!currentChannel) return;
+    if (!currentChannelHasPlayed)
+      rememberWatchedChannel(window.localStorage, currentChannel.url);
     currentChannelHasPlayed = true;
     hidePlayerPlaceholder();
   }
@@ -793,6 +818,7 @@ async function main() {
     playPauseButton.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
     playPauseButton.title = isPlaying ? 'Pause' : 'Play';
     updateRecordButton();
+    tvPlayback.refresh();
   }
 
   function updateChannelNavButtons() {
@@ -865,28 +891,6 @@ async function main() {
 
   function getFeaturedServiceLinks() {
     return [...featuredServiceList.querySelectorAll('.featured-service-link')];
-  }
-
-  function getPlayerControlButtons() {
-    return (isTvMode ? [recordButton] : [previousChannelButton, playPauseButton, nextChannelButton, recordButton])
-      .filter((button) => !button.disabled);
-  }
-
-  function focusPlayerControl(index) {
-    const buttons = getPlayerControlButtons();
-    const preferred = buttons.includes(playPauseButton) ? playPauseButton : buttons[0];
-    const target = Number.isInteger(index) ? buttons[index] : preferred;
-    if (!target) return false;
-    target.focus({ preventScroll: true });
-    return true;
-  }
-
-  function movePlayerControlFocus(direction) {
-    const buttons = getPlayerControlButtons();
-    if (!buttons.length) return false;
-    const currentIndex = buttons.indexOf(document.activeElement);
-    const nextIndex = getWrappedFocusIndex(buttons.length, currentIndex, direction);
-    return focusPlayerControl(nextIndex);
   }
 
   function focusFeaturedService(index = 0) {
@@ -1027,16 +1031,16 @@ async function main() {
       }
     }
     if (tvPanel === 'playback') {
-      const direction = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
-      if (direction && movePlayerControlFocus(direction)) {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) {
         event.preventDefault();
+        tvPlayback.move(key);
         return;
       }
-      if (key === 'ArrowUp') {
-        event.preventDefault();
-        setTvPanel('none');
-        return;
-      }
+    }
+    if (tvPanel === 'guide' && ['ArrowUp', 'ArrowDown'].includes(key)) {
+      programmeGuide.scrollBy(0, key === 'ArrowUp' ? -90 : 90);
+      event.preventDefault();
+      return;
     }
     const action = getGlobalTvRemoteAction({ key, code: event.code, keyCode: event.keyCode });
     if (action && handleTvRemoteAction(action)) {
@@ -1054,9 +1058,7 @@ async function main() {
     }
     if (tvPanel === 'none' && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
       event.preventDefault();
-      if (key === 'ArrowDown' && recordingsMenu) openRecordings();
-      else if (key === 'ArrowDown' && !recordButton.disabled) setTvPanel('playback');
-      if (key === 'Enter' || key === ' ') setTvPanel('favorite');
+      if ((key === 'Enter' || key === ' ') && !event.repeat) setTvPanel('playback');
     }
   }
 
@@ -1094,7 +1096,7 @@ async function main() {
         playlistAccessApi,
         onSelectChannel: selectChannel,
         onMultiview: openMultiview,
-        onRecordings: recordingsMenu ? openRecordings : null,
+        onRecordings: recordingsMenu ? () => openRecordings() : null,
         onVisibleChannelsChange: setVisibleChannels,
         onFavoriteChange: () => updateNowPlayingSummary(currentChannel),
         onBack: () => { if (!handleAppBack()) androidDeviceBridge?.exitApp?.(); },
@@ -1175,7 +1177,61 @@ async function main() {
     favoritesApi.toggle(currentChannel.url);
     updateNowPlayingSummary(currentChannel);
     appView?.refreshFavorites(currentChannel.url);
+    tvPlayback.refresh();
   });
+
+  let pictureMode = 'fit';
+  const pictureLabels = { fit: 'Fit', zoom: 'Zoom', stretch: 'Stretch' };
+  const tvPlayback = createTvPlaybackBar({
+    actions: [
+      { id: 'guide', label: 'TV guide', run: () => {
+        if (programmeGuide.hidden) tvPlayback.message('Programme information is unavailable for this channel.');
+        else setTvPanel('guide', { showHud: false });
+      } },
+      { id: 'search', label: 'Search', run: () => {
+        setTvPanel('channels', { overlay: true, focus: false, showHud: false });
+        appView?.openSearch();
+      } },
+      { id: 'channels', label: 'Channels', run: () => setTvPanel('channels', { overlay: true }) },
+      { id: 'record', label: () => !recordingsMenu && recording.state === 'recording' ? 'Stop recording' : 'Record',
+        visible: () => recordingsMenu || !recordButton.hidden,
+        enabled: () => recordingsMenu || recordButton.getAttribute('aria-disabled') !== 'true',
+        run: () => { if (recordingsMenu) openRecordings('record'); else recordButton.click(); } },
+      { id: 'recordings', label: 'Recordings', visible: () => Boolean(recordingsMenu),
+        run: () => openRecordings('library') },
+      { id: 'multiview', label: 'Multiview', enabled: () => catalog.length > 1, run: openMultiview },
+      { id: 'quality', label: 'Quality', run: () => {
+        setTvPanel('preferences');
+        window.requestAnimationFrame(() => root.querySelector('#tv-quality-button')?.click());
+      } },
+      { id: 'audio', label: 'Audio', enabled: () => Boolean(currentChannel), run: () => {
+        const message = player.cycleAudio();
+        if (message) tvPlayback.message(message);
+      } },
+      { id: 'captions', label: 'Captions', enabled: () => Boolean(currentChannel), run: () => {
+        const message = player.toggleCaptions();
+        if (message) tvPlayback.message(message);
+      } },
+      { id: 'picture', label: () => `Picture · ${pictureLabels[pictureMode]}`, run: () => {
+        pictureMode = { fit: 'zoom', zoom: 'stretch', stretch: 'fit' }[pictureMode];
+        videoEl.style.objectFit = { fit: 'contain', zoom: 'cover', stretch: 'fill' }[pictureMode];
+        androidDeviceBridge?.setChannelPictureMode?.(pictureMode);
+        tvPlayback.refresh();
+      } },
+      { id: 'favorite', label: () => currentChannel && favoritesApi.isFavorite(currentChannel.url)
+        ? 'Remove favorite' : 'Add favorite', enabled: () => Boolean(currentChannel),
+        run: () => nowPlayingFavorite.click() },
+      { id: 'pause', label: () => player.isPlaying() ? 'Pause' : 'Play', enabled: () => Boolean(currentChannel),
+        run: toggleCurrentVideo },
+      { id: 'settings', label: 'Settings', run: () => setTvPanel('settings') },
+    ],
+    onChannel(channel) {
+      if (channel.url === currentChannel?.url && isPlaybackActive()) setTvPanel('none');
+      else selectChannel(channel);
+    },
+  });
+  layoutEl.append(tvPlayback.element);
+  window.addEventListener('rugare-playback-feedback', ({ detail }) => tvPlayback.message(detail));
 
   window.addEventListener('storage', (event) => {
     if (event.key !== 'fta-iptv:favorites' && event.key !== null) return;

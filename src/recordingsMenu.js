@@ -1,4 +1,4 @@
-export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, sourcesFor }) {
+export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, sourcesFor, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'recordings-dialog';
   dialog.setAttribute('aria-labelledby', 'recordings-title');
@@ -16,7 +16,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
       <button type="submit">Start recording</button>
       <p role="status" aria-live="polite" data-feedback></p>
     </form>
-    <h3>Recording activity</h3>
+    <h3 data-activity-title>Recording activity</h3>
     <ul data-recording-list></ul>
     <p class="recording-location">Files save in Downloads → Rugare TV.</p>`;
   document.body.append(dialog);
@@ -30,6 +30,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   const permission = form.querySelector('[data-permission]');
   const feedback = form.querySelector('[data-feedback]');
   const activity = dialog.querySelector('[data-recording-list]');
+  const activityTitle = dialog.querySelector('[data-activity-title]');
   const closeButton = dialog.querySelector('[data-close]');
   const states = {
     scheduled: 'Scheduled', starting: 'Starting', recording: 'Recording', saving: 'Saving',
@@ -40,6 +41,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   let pendingRequest = null;
   let confirmation = null;
   let touchEdit = null;
+  let mode = 'combined';
 
   function formKey() {
     return JSON.stringify([channel.value, when.value, start.value, duration.value]);
@@ -73,16 +75,20 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
 
   function refresh() {
     const canSchedule = updateForm();
-    const raw = bridge.listRecordings();
+    const raw = bridge.listRecordings(mode !== 'record');
     const snapshot = `${canSchedule}:${raw}`;
     if (snapshot === lastList) return;
     lastList = snapshot;
     const focus = activity.contains(document.activeElement) ? document.activeElement.dataset.job : null;
-    const jobs = JSON.parse(raw);
+    const jobs = JSON.parse(raw).filter(({ state }) => {
+      if (mode === 'library') return state === 'saved';
+      if (mode === 'record') return state !== 'saved';
+      return true;
+    }).sort((a, b) => b.start - a.start);
     activity.replaceChildren();
     if (!jobs.length) {
       const empty = document.createElement('li');
-      empty.textContent = 'No recordings yet.';
+      empty.textContent = mode === 'record' ? 'No recording jobs yet.' : 'No saved recordings yet.';
       activity.append(empty);
     }
     for (const job of jobs) {
@@ -92,7 +98,8 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
       const detail = document.createElement('small');
       const state = job.state === 'scheduled' && !canSchedule
         ? 'Exact alarms permission needed' : states[job.state] || job.state;
-      detail.textContent = `${state} · ${new Date(job.start).toLocaleString()} · ${job.minutes} min`;
+      const date = job.start ? new Date(job.start).toLocaleString() : '';
+      detail.textContent = [state, date, job.minutes ? `${job.minutes} min` : ''].filter(Boolean).join(' · ');
       row.append(label, detail);
       if (job.message && job.state !== 'scheduled') {
         const message = document.createElement('small');
@@ -129,7 +136,10 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
   }
 
   closeButton.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => clearInterval(interval));
+  dialog.addEventListener('close', () => {
+    clearInterval(interval);
+    onClose?.();
+  });
   dialog.addEventListener('pointerdown', (event) => {
     const field = event.target;
     if (event.pointerType !== 'touch' || !field.matches('input[type="search"], input[type="number"]')
@@ -187,8 +197,14 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
 
   return {
     isOpen: () => dialog.open,
-    open() {
+    open(nextMode = 'combined') {
       if (dialog.open) return;
+      mode = nextMode;
+      form.hidden = mode === 'library';
+      dialog.querySelector('#recordings-title').textContent = mode === 'record' ? 'Record' : 'Recordings';
+      activityTitle.hidden = mode === 'library';
+      activityTitle.textContent = mode === 'record' ? 'Recording jobs' : 'Recording activity';
+      lastList = null;
       search.value = '';
       updateChannels(getCurrentChannel()?.url || '');
       feedback.textContent = confirmed() ? confirmation.text : '';
