@@ -124,7 +124,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
         recording: ['Stop recording', () => bridge.stopRecordingJob(job.id)],
       }[job.state];
       const actions = job.state === 'saved' ? [
-        ['Play', () => bridge.openRecording(job.id, job.title)],
+        ['Play', () => bridge.openRecording(job.id)],
         ['Delete', () => bridge.confirmDeleteRecording(job.id, job.title)],
       ] : action ? [action] : [];
       const buttons = document.createElement('div');

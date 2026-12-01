@@ -1090,7 +1090,7 @@ public final class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void openRecording(String id, String title) {
+        @JavascriptInterface public void openRecording(String id) {
             runOnUiThread(() -> {
                 if (!isBundledPlayer()) return;
                 Uri file = RecordingAlarm.savedRecording(MainActivity.this, id);
@@ -1099,7 +1099,8 @@ public final class MainActivity extends Activity {
                     return;
                 }
                 startActivity(new Intent(MainActivity.this, RecordingPlayerActivity.class)
-                        .setData(file).putExtra(Intent.EXTRA_TITLE, title));
+                        .putExtra(RecordingAlarm.EXTRA_ID, id)
+                        .putExtra(RecordingPlayerActivity.EXTRA_TELEVISION, isTelevisionDevice));
             });
         }
 

@@ -1435,16 +1435,24 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   z-index: 19;
   display: grid;
   gap: 0.8rem;
-  padding: 1rem 1.5rem 1.25rem;
-  border-top: 2px solid var(--accent);
+  padding: 1rem 1.5rem 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 65%));
+  color: #f6f7fa;
+  text-shadow: 0 1px 4px #000;
+}
+.tv-playback-actions {
+  margin-inline: -1.5rem;
+  padding: 0.5rem 1.5rem 1.25rem;
   background: var(--panel);
   color: var(--text);
+  text-shadow: none;
 }
 .tv-playback-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 1rem; }
 .tv-playback-summary strong { font-size: 1.3rem; }
-.tv-playback-summary span { color: var(--muted); }
+.tv-playback-summary span { color: #e1e6eb; }
 .tv-playback-section { min-width: 0; }
 .tv-playback-section h2 { font-size: 0.9rem; margin: 0 0 0.15rem; color: var(--muted); }
+.tv-playback-section:not(.tv-playback-actions) h2, .tv-history-row > span { color: #e1e6eb; }
 .tv-playback-row {
   display: flex;
   gap: 0.45rem;
@@ -1462,6 +1470,7 @@ html.tv-mode[data-tv-panel="playback"] .tv-playback-bar:not([hidden]) {
   background: var(--panel-strong);
   color: var(--text);
   text-align: start;
+  text-shadow: none;
   font: inherit;
   white-space: nowrap;
   overflow: hidden;
@@ -1487,7 +1496,7 @@ html.tv-mode .tv-history-row .channel-artwork {
   color: inherit;
 }
 .tv-history-row .channel-artwork img { background: #eff1f4; }
-.tv-history-row > span { color: var(--muted); padding-block: 0.5rem; }
+.tv-history-row > span { padding-block: 0.5rem; }
 html.tv-mode[data-tv-panel="guide"] .programme-guide:not([hidden]) {
   display: block;
   position: fixed;

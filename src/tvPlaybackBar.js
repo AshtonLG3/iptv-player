@@ -1,4 +1,4 @@
-import { createChannelArtwork } from './ui.js?v=20261201h';
+import { createChannelArtwork } from './ui.js?v=20261201j';
 
 export function createTvPlaybackBar({ actions, onChannel }) {
   const element = document.createElement('section');
@@ -14,7 +14,7 @@ export function createTvPlaybackBar({ actions, onChannel }) {
       <h2>History</h2>
       <div class="tv-playback-row tv-history-row"></div>
     </section>
-    <section class="tv-playback-section" aria-label="Actions">
+    <section class="tv-playback-section tv-playback-actions" aria-label="Actions">
       <h2>Playback</h2>
       <div class="tv-playback-row tv-action-row"></div>
     </section>`;
