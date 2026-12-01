@@ -1,39 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261201p';
-import { createMultiview } from './src/multiview.js?v=20261201p';
-import { createRecording } from './src/recording.js?v=20261201p';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261201p';
-import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261201p';
-import { normalizeQuality } from './src/quality.js?v=20261201p';
-import * as playlistModule from './src/playlist.js?v=20261201p';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261201p';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261202a';
+import { createMultiview } from './src/multiview.js?v=20261202a';
+import { createRecording } from './src/recording.js?v=20261202a';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261202a';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261202a';
+import { normalizeQuality } from './src/quality.js?v=20261202a';
+import * as playlistModule from './src/playlist.js?v=20261202a';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261202a';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261201p';
+} from './src/constants.js?v=20261202a';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261201p';
+} from './src/playlistAccess.js?v=20261202a';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261201p';
-import { createPlayer } from './src/player.js?v=20261201p';
-import { createEpgController } from './src/epg.js?v=20261201p';
-import { createFullscreenController } from './src/fullscreen.js?v=20261201p';
+} from './src/ui.js?v=20261202a';
+import { createPlayer } from './src/player.js?v=20261202a';
+import { createEpgController } from './src/epg.js?v=20261202a';
+import { createFullscreenController } from './src/fullscreen.js?v=20261202a';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261201p';
-import { updateMediaSession } from './src/mediaSession.js?v=20261201p';
+} from './src/channelRoute.js?v=20261202a';
+import { updateMediaSession } from './src/mediaSession.js?v=20261202a';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -46,7 +46,7 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261201p';
+} from './src/tvRemote.js?v=20261202a';
 import {
   getTheme,
   createFavoritesApi,
@@ -55,7 +55,7 @@ import {
   setLastWatched,
   getWatchHistory,
   rememberWatchedChannel,
-} from './src/storage.js?v=20261201p';
+} from './src/storage.js?v=20261202a';
 
 const {
   clearPrivatePlaylist,
@@ -105,10 +105,12 @@ async function main() {
   const officialServiceById = Object.fromEntries(OFFICIAL_SERVICES.map((service) => [service.id, service]));
   const vlcAndroid = COMPATIBLE_PLAYERS.find((playerLink) => playerLink.id === 'vlc-android');
   const CHANNEL_NAV_AUTO_HIDE_MS = 2600;
+  const RECORD_DOUBLE_TAP_MS = 350;
   let touchStartX = 0;
   let touchStartY = 0;
   let channelDrawerGestureStarted = false;
   let channelNavHideTimer = null;
+  let touchControlsRevealTimer = null;
   let channelTuneTimer = null;
   let playerPlaceholderTimer = null;
   let currentChannelHasPlayed = false;
@@ -612,7 +614,7 @@ async function main() {
       && touchStartX <= playerBounds.right
       && touchStartY >= playerBounds.top
       && touchStartY <= playerBounds.bottom;
-    if (touchIsInsidePlayer) showChannelNavTemporarily();
+    if (touchIsInsidePlayer) showChannelNavFromTouch();
     if (!isLandscapeDrawerActive()) return;
     if (!isTvMode) {
       const videoBounds = videoEl.getBoundingClientRect();
@@ -1340,6 +1342,15 @@ async function main() {
   updateOrientationButton();
 
   retryButton.addEventListener('click', boot);
+  function showChannelNavFromTouch() {
+    if (!recordingsMenu || isTvMode) {
+      showChannelNavTemporarily();
+      return;
+    }
+    clearTimeout(touchControlsRevealTimer);
+    // Give the second tap a chance to reach the picture before overlay buttons appear.
+    touchControlsRevealTimer = window.setTimeout(showChannelNavTemporarily, RECORD_DOUBLE_TAP_MS);
+  }
   let recordingTap = null;
   let priorRecordingTap = null;
   playerFrameEl.addEventListener('pointerdown', (event) => {
@@ -1360,7 +1371,7 @@ async function main() {
       priorRecordingTap = null;
       return;
     }
-    if (priorRecordingTap?.channel === currentChannel && event.timeStamp - priorRecordingTap.time <= 350
+    if (priorRecordingTap?.channel === currentChannel && event.timeStamp - priorRecordingTap.time <= RECORD_DOUBLE_TAP_MS
         && Math.hypot(tap.x - priorRecordingTap.x, tap.y - priorRecordingTap.y) <= 36) {
       priorRecordingTap = null;
       startInstantRecording();
@@ -1374,7 +1385,8 @@ async function main() {
   videoEl.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    showChannelNavTemporarily();
+    if (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) showChannelNavFromTouch();
+    else showChannelNavTemporarily();
   });
   previousChannelButton.addEventListener('click', (event) => {
     navigateChannelFromButton(event, -1);
@@ -1472,7 +1484,7 @@ async function main() {
     const touchY = Number(relativeY) * window.innerHeight;
     if (touchX >= playerBounds.left && touchX <= playerBounds.right
       && touchY >= playerBounds.top && touchY <= playerBounds.bottom) {
-      showChannelNavTemporarily();
+      showChannelNavFromTouch();
     }
   };
   window.__ftaIptvOpenChannels = () => {
@@ -1580,6 +1592,7 @@ async function main() {
     delete window.__ftaIptvUpdateStatus;
     clearTimeout(channelTuneTimer);
     clearTimeout(channelNavHideTimer);
+    clearTimeout(touchControlsRevealTimer);
     clearTimeout(playerHudHideTimer);
     clearTimeout(playerPlaceholderTimer);
     player.destroy();
