@@ -1,4 +1,4 @@
-import { createChannelArtwork } from './ui.js?v=20261201f';
+import { createChannelArtwork } from './ui.js?v=20261201h';
 
 export function createTvPlaybackBar({ actions, onChannel }) {
   const element = document.createElement('section');

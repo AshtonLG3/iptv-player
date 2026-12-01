@@ -101,6 +101,9 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     }
     for (const job of jobs) {
       const row = document.createElement('li');
+      row.dataset.state = job.state;
+      const info = document.createElement('div');
+      info.className = 'recording-info';
       const label = document.createElement('strong');
       label.textContent = job.title;
       const detail = document.createElement('small');
@@ -108,12 +111,13 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
         ? 'Exact alarms permission needed' : states[job.state] || job.state;
       const date = job.start ? new Date(job.start).toLocaleString() : '';
       detail.textContent = [state, date, job.minutes ? `${job.minutes} min` : ''].filter(Boolean).join(' · ');
-      row.append(label, detail);
+      info.append(label, detail);
       if (job.message && job.state !== 'scheduled' && job.state !== 'saved') {
         const message = document.createElement('small');
         message.textContent = job.message;
-        row.append(message);
+        info.append(message);
       }
+      row.append(info);
       const action = {
         scheduled: ['Cancel schedule', () => bridge.stopRecordingJob(job.id)],
         starting: ['Stop recording', () => bridge.stopRecordingJob(job.id)],
@@ -229,6 +233,7 @@ export function createRecordingsMenu({ bridge, getChannels, getCurrentChannel, s
     open(nextMode = 'combined') {
       if (dialog.open) return;
       mode = nextMode;
+      dialog.dataset.mode = mode;
       form.hidden = mode === 'library';
       dialog.querySelector('#recordings-title').textContent = mode === 'record' ? 'Record' : 'Recordings';
       activityTitle.hidden = mode === 'library';

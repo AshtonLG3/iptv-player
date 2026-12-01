@@ -68,7 +68,7 @@ public final class RecordingPlayerActivity extends Activity {
         title.setTextSize(18);
         header.addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         root.addView(header);
-        view = new PlayerView(this);
+        view = (PlayerView) getLayoutInflater().inflate(R.layout.recording_player, root, false);
         view.setKeepScreenOn(true);
         view.setFocusable(true);
         view.setErrorMessageProvider(error -> android.util.Pair.create(0, "This recording could not be played."));
