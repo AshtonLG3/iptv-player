@@ -1,7 +1,7 @@
-import { QUALITY_OPTIONS } from './quality.js?v=20261202b';
-import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261202b';
-import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261202b';
-import { getMediaSection } from './catalog.js?v=20261202b';
+import { QUALITY_OPTIONS } from './quality.js?v=20261206';
+import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261206';
+import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261206';
+import { getMediaSection } from './catalog.js?v=20261206';
 
 export const CONTENT_CATEGORIES = Object.freeze([
   'News',

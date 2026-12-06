@@ -1,39 +1,39 @@
-import { createOverlayIdle } from './src/overlayIdle.js?v=20261202b';
-import { createMultiview } from './src/multiview.js?v=20261202b';
-import { createRecording } from './src/recording.js?v=20261202b';
-import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261202b';
-import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261202b';
-import { normalizeQuality } from './src/quality.js?v=20261202b';
-import * as playlistModule from './src/playlist.js?v=20261202b';
-import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261202b';
+import { createOverlayIdle } from './src/overlayIdle.js?v=20261206';
+import { createMultiview } from './src/multiview.js?v=20261206';
+import { createRecording } from './src/recording.js?v=20261206';
+import { createRecordingsMenu } from './src/recordingsMenu.js?v=20261206';
+import { createTvPlaybackBar } from './src/tvPlaybackBar.js?v=20261206';
+import { normalizeQuality } from './src/quality.js?v=20261206';
+import * as playlistModule from './src/playlist.js?v=20261206';
+import { groupChannelVariants, getPlaybackSources, describePlaybackError, getMediaSection } from './src/catalog.js?v=20261206';
 import {
   COMPATIBLE_PLAYERS,
   CURATED_PLAYLISTS,
   FEATURED_OFFICIAL_SERVICE_IDS,
   OFFICIAL_SERVICES,
-} from './src/constants.js?v=20261202b';
+} from './src/constants.js?v=20261206';
 import {
   createAndroidIntentUrl,
   isAndroidUserAgent,
   resolveShareablePlaylistUrl,
-} from './src/playlistAccess.js?v=20261202b';
+} from './src/playlistAccess.js?v=20261206';
 import {
   getCategoryNames,
   getChannelInitials,
   renderApp,
   resolveChannelLogoUrl,
-} from './src/ui.js?v=20261202b';
-import { createPlayer } from './src/player.js?v=20261202b';
-import { createEpgController } from './src/epg.js?v=20261202b';
-import { createFullscreenController } from './src/fullscreen.js?v=20261202b';
+} from './src/ui.js?v=20261206';
+import { createPlayer } from './src/player.js?v=20261206';
+import { createEpgController } from './src/epg.js?v=20261206';
+import { createFullscreenController } from './src/fullscreen.js?v=20261206';
 import {
   createChannelRouteIndex,
   getChannelPath,
   getPlayerBasePath,
   getRequestedChannelSlug,
   supportsChannelRoutes,
-} from './src/channelRoute.js?v=20261202b';
-import { updateMediaSession } from './src/mediaSession.js?v=20261202b';
+} from './src/channelRoute.js?v=20261206';
+import { updateMediaSession } from './src/mediaSession.js?v=20261206';
 import {
   detectTelevision,
   createBackExitPolicy,
@@ -46,7 +46,7 @@ import {
   getTvVerticalPanelAction,
   getWrappedFocusIndex,
   shouldActivateTelevisionFromRemote,
-} from './src/tvRemote.js?v=20261202b';
+} from './src/tvRemote.js?v=20261206';
 import {
   getTheme,
   createFavoritesApi,
@@ -55,7 +55,7 @@ import {
   setLastWatched,
   getWatchHistory,
   rememberWatchedChannel,
-} from './src/storage.js?v=20261202b';
+} from './src/storage.js?v=20261206';
 
 const {
   clearPrivatePlaylist,
@@ -345,10 +345,10 @@ async function main() {
     androidDeviceBridge.openOfficialUrl(event.currentTarget.href);
   }
 
-  function renderFeaturedServices(container, { focusable = true } = {}) {
+  function renderFeaturedServices(container, { showFullNames = false, serviceIds = FEATURED_OFFICIAL_SERVICE_IDS } = {}) {
     if (!container) return;
     container.replaceChildren();
-    const services = FEATURED_OFFICIAL_SERVICE_IDS.map((id) => officialServiceById[id]);
+    const services = serviceIds.map((id) => officialServiceById[id]);
     for (const service of services) {
       if (!service) continue;
       if (service.androidOnly && !androidDeviceBridge) continue;
@@ -359,8 +359,6 @@ async function main() {
       link.className = 'featured-service-link';
       link.setAttribute('aria-label', `Open ${service.name}`);
       link.title = `${service.name} - ${service.note}`;
-      if (!focusable) link.tabIndex = -1;
-
       if (service.logo) {
         const logo = document.createElement('img');
         logo.src = service.logo;
@@ -376,7 +374,7 @@ async function main() {
 
       const label = document.createElement('span');
       label.className = 'featured-service-label';
-      label.textContent = service.shortLabel || service.name;
+      label.textContent = (showFullNames ? service.name : service.shortLabel) || service.name;
 
       link.appendChild(label);
       link.addEventListener('click', (event) => {
@@ -723,6 +721,7 @@ async function main() {
 
   function getOfficialFallback(channel) {
     if (!channel) return null;
+    if (channel.tvgId?.split('@')[0] === '1KZNTV.za') return officialServiceById['sabc-1kzn'];
     const name = channel.name.toLowerCase();
     if (name.includes('sabc sport')) return officialServiceById['sabc-sport'];
     if (name.includes('sabc')) return officialServiceById['sabc-plus'];
@@ -1203,11 +1202,11 @@ async function main() {
       window.__rugareTvReady = true;
       epg.bind();
       epg.restore();
-      renderFeaturedServices(
-        document.getElementById('channel-featured-service-list'),
-        { focusable: true },
-      );
-      renderFeaturedServices(document.getElementById('tv-app-list'), { focusable: true });
+      renderFeaturedServices(document.getElementById('channel-featured-service-list'));
+      renderFeaturedServices(document.getElementById('tv-app-list'), {
+        showFullNames: true,
+        serviceIds: [...FEATURED_OFFICIAL_SERVICE_IDS, 'sabc-1kzn'],
+      });
       window.__ftaIptvUpdateStatus = (message) => appView?.setUpdateStatus(message);
 
       if (isTvMode) setTvPanel('none');
