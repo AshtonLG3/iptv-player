@@ -1,5 +1,5 @@
 export const APP_NAME = 'Rugare TV';
-export const APP_VERSION = '1.6.62';
+export const APP_VERSION = '1.6.63';
 
 export const FTA_COUNTRIES = {
   zw: 'Zimbabwe',
@@ -74,15 +74,22 @@ export const OFFICIAL_SERVICES = [
     note: 'Live sport schedule',
   },
   {
+    id: 'sabc-1kzn',
+    name: '1KZN TV on SABC+',
+    country: 'South Africa',
+    url: 'https://sabc-plus.com/live/460/1KZN-TV',
+    note: 'Official 1KZN TV player; sign-in may be required',
+  },
+  {
     id: 'evod',
-    name: 'eVOD / e.tv',
+    name: 'e.tv and eExtra on eVOD',
     shortLabel: 'e+',
     logo: 'assets/services/evod.svg',
     country: 'South Africa',
     url: 'https://watch.evod.co.za/live-tv',
     androidPackage: 'com.brightcove.evod',
     androidStoreUrl: 'https://play.google.com/store/apps/details?id=com.brightcove.evod',
-    note: 'Official eVOD app for e.tv and eMedia streaming',
+    note: 'Open Live in eVOD for scheduled broadcasts in South Africa',
   },
   {
     id: 'afree-tv',
