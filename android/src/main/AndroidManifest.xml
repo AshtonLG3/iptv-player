@@ -75,5 +75,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".RecordingPlayerActivity" android:exported="false" />
+        <activity android:name=".HdmiInputActivity" android:exported="false"
+            android:label="@string/hdmi_input" android:screenOrientation="landscape" />
     </application>
 </manifest>

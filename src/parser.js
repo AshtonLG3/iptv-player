@@ -1,4 +1,4 @@
-import { FTA_COUNTRIES } from './constants.js?v=20261206';
+import { FTA_COUNTRIES } from './constants.js?v=20261207';
 
 export function extractCountryCode(tvgId) {
   if (!tvgId) return null;

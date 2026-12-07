@@ -2,6 +2,11 @@
     <string name="app_name">Rugare TV</string>
     <string name="app_version">1.6.11</string>
     <string name="official_stream">Official stream</string>
+    <string name="hdmi_input">HDMI input</string>
+    <string name="hdmi_waiting">Waiting for the HDMI signal…</string>
+    <string name="hdmi_no_signal">No HDMI signal. Check that your decoder is on and connected.</string>
+    <string name="hdmi_unavailable">The HDMI input is unavailable. Press Back to choose another input.</string>
+    <string name="hdmi_blocked">The TV has restricted playback of this HDMI input.</string>
     <string name="page_failed_to_load">This page could not be loaded</string>
     <string name="browser_closed_after_error">The web player stopped and was closed</string>
     <string name="stream_interrupted_retrying">Stream interrupted. Retrying…</string>
