@@ -1,7 +1,7 @@
-import { QUALITY_OPTIONS } from './quality.js?v=20261206';
-import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261206';
-import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261206';
-import { getMediaSection } from './catalog.js?v=20261206';
+import { QUALITY_OPTIONS } from './quality.js?v=20261207';
+import { APP_NAME, APP_VERSION, FTA_COUNTRIES } from './constants.js?v=20261207';
+import { getBoundedFocusIndex, getWrappedFocusIndex } from './tvRemote.js?v=20261207';
+import { getMediaSection } from './catalog.js?v=20261207';
 
 export const CONTENT_CATEGORIES = Object.freeze([
   'News',
@@ -177,6 +177,7 @@ export function renderApp({
   onSelectChannel,
   onMultiview = null,
   onRecordings = null,
+  onHdmiInput = null,
   onVisibleChannelsChange = null,
   onFavoriteChange = null,
   onBack = null,
@@ -207,6 +208,7 @@ export function renderApp({
               <select id="country-filter"><option value="">All countries</option></select>
             </label>
             <button id="tv-settings-button" class="tv-only tv-root-action" type="button">Settings</button>
+            ${onHdmiInput ? '<button id="hdmi-input-button" class="tv-only tv-root-action" type="button">HDMI input</button>' : ''}
             ${onMultiview ? '<button id="multiview-toggle" class="tv-root-action" type="button">Multiview</button>' : ''}
             ${onRecordings ? '<button id="recordings-toggle" class="tv-root-action" type="button">Recordings</button>' : ''}
             <button id="tv-exit-button" class="tv-only tv-root-action" type="button">Exit app</button>
@@ -332,6 +334,7 @@ export function renderApp({
   root.querySelector('#tv-settings-button').addEventListener('click', () => isPanelMode() ? onSettingsSelection?.() : openMenuPanel('preferences'));
   root.querySelector('#multiview-toggle')?.addEventListener('click', onMultiview);
   root.querySelector('#recordings-toggle')?.addEventListener('click', onRecordings);
+  root.querySelector('#hdmi-input-button')?.addEventListener('click', onHdmiInput);
   root.querySelectorAll('.mobile-menu-back').forEach(button => button.addEventListener('click', () => onBack?.()));
   const playlistLinkList = root.querySelector('#playlist-link-list');
   const playlistActionStatus = root.querySelector('#playlist-action-status');

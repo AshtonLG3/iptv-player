@@ -2,6 +2,7 @@ package com.mangezi.ftaiptv;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -18,6 +19,7 @@ import android.graphics.Color;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.media.tv.TvInputInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -43,6 +45,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.ui.PlayerView;
 import androidx.webkit.WebViewAssetLoader;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
@@ -1223,6 +1226,33 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isTelevision() {
             return isTelevisionDevice;
+        }
+
+        @JavascriptInterface
+        public boolean hasHdmiInputs() {
+            return isTelevisionDevice && !HdmiInputActivity.ports(MainActivity.this).isEmpty();
+        }
+
+        @JavascriptInterface
+        public void openHdmiInput() {
+            if (!isTelevisionDevice) return;
+            runOnUiThread(() -> {
+                List<TvInputInfo> inputs = HdmiInputActivity.ports(MainActivity.this);
+                if (inputs.isEmpty()) {
+                    Toast.makeText(MainActivity.this, R.string.hdmi_unavailable, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                CharSequence[] labels = new CharSequence[inputs.size()];
+                for (int index = 0; index < inputs.size(); index++) {
+                    labels[index] = inputs.get(index).loadLabel(MainActivity.this);
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.hdmi_input)
+                        .setItems(labels, (dialog, index) -> pausePlayerThen(() -> startActivity(
+                                HdmiInputActivity.intentFor(MainActivity.this, inputs.get(index)))))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+            });
         }
 
         @JavascriptInterface

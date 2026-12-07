@@ -1,4 +1,4 @@
-import { getQualityHeight } from './quality.js?v=20261206';
+import { getQualityHeight } from './quality.js?v=20261207';
 export function getMediaSection(item) {
   if (item.mediaType === 'movie' || item.mediaType === 'show') return item.mediaType;
   const group = String(item.category || '');

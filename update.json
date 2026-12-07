@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "com.mangezi.ftaiptv",
-  "versionCode": 91,
-  "versionName": "1.6.63",
-  "apkUrl": "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.63.apk",
-  "sha256": "94D5842531A4C71B27C6F18EE834D318BD093F3E761CD540BC00F28216A8AD0B",
-  "releaseNotes": "Official viewing links for e.tv and eExtra on eVOD, and 1KZN TV on SABC+.",
-  "publishedAt": "2026-12-06T17:57:54.4852337Z"
+  "versionCode": 92,
+  "versionName": "1.6.64",
+  "apkUrl": "https://mangezi.xyz/tv/downloads/rugare-tv-v1.6.64.apk",
+  "sha256": "0938BD8E014996D96919EEA394B145826B02E0FCAE08AD890D1EFEE85C227C08",
+  "releaseNotes": "Play a connected decoder in the Android TV app from the HDMI input menu.",
+  "publishedAt": "2026-12-07T16:17:47.3164999Z"
 }
